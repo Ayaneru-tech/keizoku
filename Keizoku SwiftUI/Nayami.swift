@@ -6,13 +6,43 @@
 //
 import SwiftUI
 
-struct MynayamiView: Identifiable {
+struct Mynayami: Identifiable {
     let id = UUID()
     let text: String
+    var replies: [NayamiReply] = []
+    let createdAt: Date
 }
 
-struct Mynayami: View {
-    @State private var comments: [MynayamiView] = []
+struct NayamiReply: Identifiable{
+    let id = UUID()
+    let text: String
+    let createdAt: Date
+}
+
+class NayamiViewModel: ObservableObject {
+    @Published var nayamiList: [Mynayami] = []
+    
+    // 新しい悩みを追加
+    func addNayami(_ text: String) {
+        let NayamiReply = Mynayami(text: text, createdAt: Date())
+        nayamiList.insert(NayamiReply, at: 0) // 新しい投稿を先頭に
+    }
+    
+    // 悩みをIDで削除
+    func deleteNayami(by id: UUID) {
+        nayamiList.removeAll(where: { $0.id == id })
+    }
+    
+    // 特定の悩みに返信を追加
+    func addReply(_ replyText: String, to nayamiID: UUID) {
+        guard let index = nayamiList.firstIndex(where: { $0.id == nayamiID }) else { return }
+        let newReply = NayamiReply(text: replyText, createdAt: Date())
+        nayamiList[index].replies.append(newReply)
+    }
+}
+
+struct Nayami: View {
+    @State private var comments: [NayamiReply] = []
     @State private var newComment: String = ""
 
     @State private var showConfirmPostAlert = false
@@ -51,8 +81,9 @@ struct Mynayami: View {
             Button("キャンセル", role: .cancel) { }
             Button("OK") {
                 let trimmed = newComment.trimmingCharacters(in: .whitespacesAndNewlines)
-                comments.append(MynayamiView(text: trimmed))
-                newComment = ""
+//                comments.append(NayamiReply(text: trimmed, createdAt: <#Date#>))
+                Nayami.(trimmed)
+                    Nayami = ""
             }
         }
         // 削除確認アラート
@@ -72,12 +103,12 @@ struct Mynayami: View {
 
 struct Mynayami_Previews: PreviewProvider {
     static var previews: some View {
-        Mynayami()
+        Nayami()
     }
 }
 
 
 #Preview {
     Spacer()
-    Mynayami()
+    Nayami()
 }

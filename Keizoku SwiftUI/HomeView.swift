@@ -21,8 +21,7 @@ struct HomeView: View {
                         
                     }
                 }
-            Text(mokuhyo)
-                .font(.headline)
+    
             CalendarView()
         }
         .padding()
