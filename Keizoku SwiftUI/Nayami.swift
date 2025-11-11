@@ -44,17 +44,17 @@ class NayamiViewModel: ObservableObject {
 struct Nayami: View {
     @State private var comments: [NayamiReply] = []
     @State private var newComment: String = ""
-
+    
     @State private var showConfirmPostAlert = false
     @State private var showConfirmDeleteAlert = false
     @State private var indexSetToDelete: IndexSet?
-
+    
     var body: some View {
         VStack {
             HStack {
                 TextField("コメントを入力してください", text: $newComment)
                     .textFieldStyle(RoundedBorderTextFieldStyle())
-
+                
                 Button("投稿") {
                     let trimmed = newComment.trimmingCharacters(in: .whitespacesAndNewlines)
                     if trimmed.isEmpty {
@@ -64,7 +64,7 @@ struct Nayami: View {
                 }
             }
             .padding()
-
+            
             List {
                 ForEach(comments) { comment in
                     Text(comment.text)
@@ -74,16 +74,64 @@ struct Nayami: View {
                     showConfirmDeleteAlert = true
                 })
             }
+            // 悩み一覧
+            List {
+                ForEach(viewModel.nayamiList) { nayami in
+                    HStack(spacing: 0) {
+                        NavigationLink(destination: NayamiDetailView(nayamiID: nayami.id, viewModel: viewModel)) {
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text(nayami.text)
+                                    .font(.body)
+                                
+                                HStack {
+                                    Text(formatDate(nayami.createdAt))
+                                        .font(.caption)
+                                        .foregroundColor(.gray)
+                                    
+                                    Spacer()
+                                    
+                                    if !nayami.replies.isEmpty {
+                                        Label("\(nayami.replies.count)", systemImage: "bubble.left")
+                                            .font(.caption)
+                                            .foregroundColor(.blue)
+                                    }
+                                }
+                            }
+                            .padding(.vertical, 5)
+                        }
+                        
+                        // メニューボタン
+                        Menu {
+                            Button(role: .destructive) {
+                                nayamiToDelete = nayami.id
+                                showConfirmDeleteAlert = true
+                            } label: {
+                                Label("削除", systemImage: "trash")
+                            }
+                        } label: {
+                            Image(systemName: "ellipsis")
+                                .foregroundColor(.gray)
+                                .padding(.leading, 8)
+                        }
+                    }
+                }
+            }
         }
+        .navigationTitle("マイ悩み")
+        
+    }
+    
+    
         .frame(width: nil)
+    
+
         // 投稿確認アラート
         .alert("投稿しますか？", isPresented: $showConfirmPostAlert) {
             Button("キャンセル", role: .cancel) { }
             Button("OK") {
-                let trimmed = newComment.trimmingCharacters(in: .whitespacesAndNewlines)
-//                comments.append(NayamiReply(text: trimmed, createdAt: <#Date#>))
-                Nayami.(trimmed)
-                    Nayami = ""
+                let trimmed = Nayami.trimmingCharacters(in: .whitespacesAndNewlines)
+            Nayami.addNayami(trimmed)
+                Nayami = ""
             }
         }
         // 削除確認アラート

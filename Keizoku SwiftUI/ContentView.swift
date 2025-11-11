@@ -44,7 +44,7 @@ extension UIImage {
                 TodoListView()
             }
             Tab("Myproblem",systemImage: "arrow.left.arrow.right"){
-                Mynayami()
+                Nayami()
             }
             Tab("User",systemImage: "person"){
                 UserView()
