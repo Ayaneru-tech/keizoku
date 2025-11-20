@@ -121,12 +121,12 @@ struct Nayami: View {
                     }
                 }
             }
+        
             
             .navigationTitle("マイ悩み")
             .frame(width: nil)
             
         }
-        
         
         // 投稿確認アラート
         .alert("投稿しますか？", isPresented: $showConfirmPostAlert) {
@@ -162,7 +162,6 @@ struct Nayami: View {
             }
         }
     }
-    
 }
 struct Mynayami_Previews: PreviewProvider {
     static var previews: some View {

@@ -8,7 +8,11 @@
 import SwiftUI
 import FSCalendar
 
+
+
 struct CalendarView: UIViewRepresentable {
+
+    
     
     func makeUIView(context: Context) -> UIView {
         let fsCalendar = FSCalendar()
@@ -59,17 +63,17 @@ struct CalendarView: UIViewRepresentable {
         private var lastDayOfMonth: Date?
         
         override init() {
-                super.init()
-                
-                // 初期値は今月にしておく
-                let calendarSys = Calendar.current
-                let currentMonth = Date()
-                let range = calendarSys.range(of: .day, in: .month, for: currentMonth)!
-                let firstDay = calendarSys.date(from: calendarSys.dateComponents([.year, .month], from: currentMonth))!
-                let lastDay = calendarSys.date(byAdding: .day, value: range.count - 1, to: firstDay)!
-                self.firstDayOfMonth = firstDay
-                self.lastDayOfMonth = lastDay
-            }
+            super.init()
+            
+            // 初期値は今月にしておく
+            let calendarSys = Calendar.current
+            let currentMonth = Date()
+            let range = calendarSys.range(of: .day, in: .month, for: currentMonth)!
+            let firstDay = calendarSys.date(from: calendarSys.dateComponents([.year, .month], from: currentMonth))!
+            let lastDay = calendarSys.date(byAdding: .day, value: range.count - 1, to: firstDay)!
+            self.firstDayOfMonth = firstDay
+            self.lastDayOfMonth = lastDay
+        }
         
         // ページが切り替わったら範囲を更新
         func calendarCurrentPageDidChange(_ calendar: FSCalendar) {
@@ -117,7 +121,7 @@ struct CalendarView: UIViewRepresentable {
             let content = UNMutableNotificationContent()
             content.title = "Remind"
             content.body = str
-        
+            
             // "yyyy-MM-dd-H-m"形式で取得した文字列を配列に変換
             let array = dateStr.split(separator: "-")
             let dateComponent = DateComponents(year: Int(array[0]),
@@ -136,21 +140,19 @@ struct CalendarView: UIViewRepresentable {
             let center = UNUserNotificationCenter.current()
             center.removePendingNotificationRequests(withIdentifiers: [id.uuidString])
             //　通知を確認用
-    //        UNUserNotificationCenter.current().getPendingNotificationRequests { array in
-    //            print(array)
-    //        }
+            //        UNUserNotificationCenter.current().getPendingNotificationRequests { array in
+            //            print(array)
+            //        }
         }
     }
     
-    
-    
 }
+
+
 
 
 #Preview {
-    
-    CalendarView()
+ CalendarView()
         .frame(height: 400)
-    
-    //カスタマイズ
 }
+
