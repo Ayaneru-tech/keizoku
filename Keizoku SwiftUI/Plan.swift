@@ -12,7 +12,8 @@ struct Plan{
 }
 
 struct Event{
-     
+    var title: String
+    var date: Date
 }
 
 struct EditEventView: View {
@@ -46,5 +47,6 @@ struct EditEventView: View {
 }
 
 #Preview{
-    Plan()
+    EditEventView(event: Event(title: "予定"
+                               , date: Date())) { _ in }
 }

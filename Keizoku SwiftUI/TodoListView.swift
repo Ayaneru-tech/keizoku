@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import UserNotifications//コレ
 
 struct TodoItem: Identifiable, Codable, Equatable {
     let id = UUID()
@@ -13,6 +14,8 @@ struct TodoItem: Identifiable, Codable, Equatable {
     var date: Date
     var isCompleted: Bool // ✅ 完了フラグを追加
 }
+
+
 
 struct TodoListView: View {
     @State private var todos: [TodoItem] = []
@@ -36,9 +39,18 @@ struct TodoListView: View {
                         .padding(.horizontal)
                     
                     Button(action: addTodo) {
-                        Label("追加", systemImage: "plus.circle.fill")
-                            .font(.title2)
-                            .foregroundColor(.button)
+                        UNUserNotificationCenter.current().requestAuthorization(options: [.alert,.sound,.badge]){
+                            (granted, error) in
+                            Label("追加", systemImage: "plus.circle.fill")
+                                .font(.title2)
+                                .foregroundColor(.button)
+                            if granted {
+                                //⑥メソッドを実行
+                                makeNotification()
+                            }else{
+                                
+                            }
+                        }
                     }
                 }
                 .padding(.vertical)
@@ -74,6 +86,23 @@ struct TodoListView: View {
                 saveTodos() // ✅ チェック変更時も保存
             }
         }
+    }
+    
+    func makeNotification(){
+        //②通知タイミングを指定
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 5, repeats: false)
+        
+        //③通知コンテンツの作成
+        let content = UNMutableNotificationContent()
+        content.title = "ローカル通知"
+        content.body = "ローカル通知を発行しました"
+        content.sound = UNNotificationSound.default
+        
+        //④通知タイミングと通知内容をまとめてリクエストを作成。
+        let request = UNNotificationRequest(identifier: "notification001", content: content, trigger: trigger)
+        
+        //⑤④のリクエストの通りに通知を実行させる
+        UNUserNotificationCenter.current().add(request, withCompletionHandler: nil)
     }
     
     // Todo追加
