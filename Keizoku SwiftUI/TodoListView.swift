@@ -6,21 +6,83 @@
 //
 
 import SwiftUI
-import UserNotifications//コレ
+import UserNotifications
 
 struct TodoItem: Identifiable, Codable, Equatable {
-    let id = UUID()
+    let id: UUID
     var title: String
     var date: Date
-    var isCompleted: Bool // ✅ 完了フラグを追加
+    var isCompleted: Bool
+    var notificationEnabled: Bool // 通知ON/OFF
+    var notificationDate: Date? // 通知日時（nilならdateと同じ）
+    
+    init(id: UUID = UUID(), title: String, date: Date, isCompleted: Bool = false, notificationEnabled: Bool = false, notificationDate: Date? = nil) {
+        self.id = id
+        self.title = title
+        self.date = date
+        self.isCompleted = isCompleted
+        self.notificationEnabled = notificationEnabled
+        self.notificationDate = notificationDate
+    }
 }
 
-
+// 通知マネージャー
+class NotificationManager { 
+    static let shared = NotificationManager()
+    
+    // 通知の許可をリクエスト
+    func requestPermission() {
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { granted, error in
+            if granted {
+                print("通知の許可が得られました")
+            } else if let error = error {
+                print("通知の許可エラー: \(error.localizedDescription)")
+            }
+        }
+    }
+    
+    // 通知をスケジュール
+    func scheduleNotification(for todo: TodoItem) {
+        // 通知日時を取得（設定されていなければToDoの日時を使用）
+        let notifyDate = todo.notificationDate ?? todo.date
+        
+        // 過去の日時なら通知しない
+        guard notifyDate > Date() else { return }
+        
+        let content = UNMutableNotificationContent()
+        content.title = "ToDoリマインダー"
+        content.body = todo.title
+        content.sound = .default
+        
+        // 日時をトリガーに設定
+        let calendar = Calendar.current
+        let components = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: notifyDate)
+        let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
+        
+        let request = UNNotificationRequest(identifier: todo.id.uuidString, content: content, trigger: trigger)
+        
+        UNUserNotificationCenter.current().add(request) { error in
+            if let error = error {
+                print("通知スケジュールエラー: \(error.localizedDescription)")
+            } else {
+                print("通知をスケジュールしました: \(todo.title) - \(notifyDate)")
+            }
+        }
+    }
+    
+    // 通知をキャンセル
+    func cancelNotification(for todoId: UUID) {
+        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [todoId.uuidString])
+        print("通知をキャンセルしました: \(todoId)")
+    }
+}
 
 struct TodoListView: View {
     @State private var todos: [TodoItem] = []
     @State private var newTitle: String = ""
     @State private var newDate: Date = Date()
+    @State private var newNotificationEnabled: Bool = true // 通知デフォルトON
+    @State private var newNotificationDate: Date = Date() // 通知日時
     
     let saveKey = "TodoList"
     
@@ -33,24 +95,52 @@ struct TodoListView: View {
                         .textFieldStyle(RoundedBorderTextFieldStyle())
                         .padding(.horizontal)
                     
-                    DatePicker("日付と時間を選択", selection: $newDate)
-                        .labelsHidden()
-                        .datePickerStyle(.compact)
+                    // ToDo日時
+                    HStack {
+                        Image(systemName: "calendar")
+                            .foregroundColor(.button)
+                        Text("予定日時")
+                        Spacer()
+                        DatePicker("", selection: $newDate)
+                            .labelsHidden()
+                            .datePickerStyle(.compact)
+                    }
+                    .padding(.horizontal)
+                    
+                    // 通知ON/OFFトグル
+                    Toggle(isOn: $newNotificationEnabled) {
+                        HStack {
+                            Image(systemName: newNotificationEnabled ? "bell.fill" : "bell.slash")
+                                .foregroundColor(newNotificationEnabled ? .button : .gray)
+                            Text("通知  ON/OFF")
+                        }
+                    }
+                    .padding(.horizontal)
+                    .onChange(of: newNotificationEnabled) { enabled in
+                        if enabled {
+                            // 通知ONにしたらデフォルトで予定日時と同じにする
+                            newNotificationDate = newDate
+                        }
+                    }
+                    
+                    // 通知日時（通知ONの場合のみ表示）
+                    if newNotificationEnabled {
+                        HStack {
+                            Image(systemName: "clock")
+                                .foregroundColor(.button)
+                            Text("通知日時")
+                            Spacer()
+                            DatePicker("", selection: $newNotificationDate)
+                                .labelsHidden()
+                                .datePickerStyle(.compact)
+                        }
                         .padding(.horizontal)
+                    }
                     
                     Button(action: addTodo) {
-                        UNUserNotificationCenter.current().requestAuthorization(options: [.alert,.sound,.badge]){
-                            (granted, error) in
-                            Label("追加", systemImage: "plus.circle.fill")
-                                .font(.title2)
-                                .foregroundColor(.button)
-                            if granted {
-                                //⑥メソッドを実行
-                                makeNotification()
-                            }else{
-                                
-                            }
-                        }
+                        Label("追加", systemImage: "plus.circle.fill")
+                            .font(.title2)
+                            .foregroundColor(.button)
                     }
                 }
                 .padding(.vertical)
@@ -62,16 +152,43 @@ struct TodoListView: View {
                     ForEach($todos) { $todo in
                         HStack {
                             Toggle(isOn: $todo.isCompleted) {
-                                VStack(alignment: .leading) {
-                                    Text(todo.title)
-                                        .strikethrough(todo.isCompleted, color: .gray) // ✅ 完了時に取り消し線
-                                        .foregroundColor(todo.isCompleted ? .gray : .primary)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    HStack {
+                                        Text(todo.title)
+                                            .strikethrough(todo.isCompleted, color: .gray)
+                                            .foregroundColor(todo.isCompleted ? .gray : .primary)
+                                        
+                                        if todo.notificationEnabled && !todo.isCompleted {
+                                            Image(systemName: "bell.fill")
+                                                .font(.caption)
+                                                .foregroundColor(.button)
+                                        }
+                                    }
                                     Text(formatDate(todo.date))
                                         .font(.subheadline)
                                         .foregroundColor(.gray)
+                                    
+                                    // 通知日時を表示（通知ONで予定日時と異なる場合）
+                                    if todo.notificationEnabled,
+                                       let notifyDate = todo.notificationDate,
+                                       !Calendar.current.isDate(notifyDate, equalTo: todo.date, toGranularity: .minute) {
+                                        HStack(spacing: 4) {
+                                            Image(systemName: "clock")
+                                                .font(.caption2)
+                                            Text("通知: \(formatDate(notifyDate))")
+                                                .font(.caption)
+                                        }
+                                        .foregroundColor(.button)
+                                    }
                                 }
                             }
-                            .toggleStyle(CheckboxToggleStyle()) // チェックボックス風
+                            .toggleStyle(CheckboxToggleStyle())
+                            .onChange(of: todo.isCompleted) { isCompleted in
+                                // 完了したら通知をキャンセル
+                                if isCompleted && todo.notificationEnabled {
+                                    NotificationManager.shared.cancelNotification(for: todo.id)
+                                }
+                            }
                         }
                     }
                     .onDelete(perform: deleteTodo)
@@ -81,28 +198,15 @@ struct TodoListView: View {
             .toolbar {
                 EditButton()
             }
-            .onAppear(perform: loadTodos)
+            .onAppear {
+                // 通知許可をリクエスト
+                NotificationManager.shared.requestPermission()
+                loadTodos()
+            }
             .onChange(of: todos) { _ in
-                saveTodos() // ✅ チェック変更時も保存
+                saveTodos()
             }
         }
-    }
-    
-    func makeNotification(){
-        //②通知タイミングを指定
-        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 5, repeats: false)
-        
-        //③通知コンテンツの作成
-        let content = UNMutableNotificationContent()
-        content.title = "ローカル通知"
-        content.body = "ローカル通知を発行しました"
-        content.sound = UNNotificationSound.default
-        
-        //④通知タイミングと通知内容をまとめてリクエストを作成。
-        let request = UNNotificationRequest(identifier: "notification001", content: content, trigger: trigger)
-        
-        //⑤④のリクエストの通りに通知を実行させる
-        UNUserNotificationCenter.current().add(request, withCompletionHandler: nil)
     }
     
     // Todo追加
@@ -110,16 +214,36 @@ struct TodoListView: View {
         let trimmed = newTitle.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty else { return }
         
-        let newItem = TodoItem(title: trimmed, date: newDate, isCompleted: false)
+        let newItem = TodoItem(
+            title: trimmed,
+            date: newDate,
+            isCompleted: false,
+            notificationEnabled: newNotificationEnabled,
+            notificationDate: newNotificationEnabled ? newNotificationDate : nil
+        )
         todos.append(newItem)
         saveTodos()
         
+        // 通知をスケジュール
+        if newNotificationEnabled {
+            NotificationManager.shared.scheduleNotification(for: newItem)
+        }
+        
+        // リセット
         newTitle = ""
         newDate = Date()
+        newNotificationDate = Date()
     }
     
     // Todo削除
     func deleteTodo(at offsets: IndexSet) {
+        // 削除するTodoの通知をキャンセル
+        for index in offsets {
+            let todo = todos[index]
+            if todo.notificationEnabled {
+                NotificationManager.shared.cancelNotification(for: todo.id)
+            }
+        }
         todos.remove(atOffsets: offsets)
         saveTodos()
     }
