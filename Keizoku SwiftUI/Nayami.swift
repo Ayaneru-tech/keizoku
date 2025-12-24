@@ -5,159 +5,351 @@
 //  Created by Ayane  Tanigawa on 2025/08/09.
 //
 import SwiftUI
+import FirebaseFirestore
+import FirebaseAuth
 
 struct Mynayami: Identifiable {
-    let id = UUID()
+    let id: String
     let text: String
+    let userId: String  // 投稿者のユーザーID
+    let username: String  // 投稿者のユーザー名
+    let userIconUrl: String?  // 投稿者のアイコンURL
     var replies: [NayamiReply] = []
     let createdAt: Date
+    
+    /// Firestoreドキュメントから変換
+    init(id: String, data: [String: Any]) {
+        self.id = id
+        self.text = data["text"] as? String ?? ""
+        self.userId = data["userId"] as? String ?? ""
+        self.username = data["username"] as? String ?? "匿名"
+        self.userIconUrl = data["userIconUrl"] as? String
+        self.createdAt = (data["createdAt"] as? Timestamp)?.dateValue() ?? Date()
+        self.replies = []
+    }
+    
+    /// 新規作成用
+    init(id: String, text: String, userId: String, username: String, userIconUrl: String?, createdAt: Date) {
+        self.id = id
+        self.text = text
+        self.userId = userId
+        self.username = username
+        self.userIconUrl = userIconUrl
+        self.createdAt = createdAt
+        self.replies = []
+    }
+    
+    /// 自分の投稿かどうかを判定
+    var isMyPost: Bool {
+        guard let currentUserId = Auth.auth().currentUser?.uid else { return false }
+        return userId == currentUserId
+    }
 }
 
-struct NayamiReply: Identifiable{
-    let id = UUID()
+struct NayamiReply: Identifiable {
+    let id: String
     let text: String
     let createdAt: Date
+    
+    // Firestoreドキュメントから変換
+    init(id: String, data: [String: Any]) {
+        self.id = id
+        self.text = data["text"] as? String ?? ""
+        self.createdAt = (data["createdAt"] as? Timestamp)?.dateValue() ?? Date()
+    }
+    
+    // 新規作成用
+    init(id: String, text: String, createdAt: Date) {
+        self.id = id
+        self.text = text
+        self.createdAt = createdAt
+    }
 }
 
+/// 悩み投稿のViewModel - Firestoreとの通信を管理
 class NayamiViewModel: ObservableObject {
     @Published var nayamiList: [Mynayami] = []
+    @Published var errorMessage: String?
     
-    // 新しい悩みを追加
+    private let db = Firestore.firestore()
+    private var listener: ListenerRegistration?
+    
+    /// ログイン中かどうか
+    var isLoggedIn: Bool {
+        return Auth.auth().currentUser != nil
+    }
+    
+    /// 現在のユーザーID
+    var currentUserId: String? {
+        return Auth.auth().currentUser?.uid
+    }
+    
+    init() {
+        fetchNayamiList()
+    }
+    
+    deinit {
+        listener?.remove()
+    }
+    
+    /// Firestoreから悩み一覧をリアルタイム取得
+    func fetchNayamiList() {
+        listener = db.collection("nayami")
+            .order(by: "createdAt", descending: true)
+            .addSnapshotListener { [weak self] snapshot, error in
+                if let error = error {
+                    print("悩み一覧の取得に失敗: \(error.localizedDescription)")
+                    self?.errorMessage = "データの取得に失敗しました"
+                    return
+                }
+                
+                guard let documents = snapshot?.documents else { return }
+                
+                self?.nayamiList = documents.map { doc in
+                    Mynayami(id: doc.documentID, data: doc.data())
+                }
+                
+                // 各悩みの返信を取得
+                for (index, nayami) in (self?.nayamiList ?? []).enumerated() {
+                    self?.fetchReplies(for: nayami.id, at: index)
+                }
+            }
+    }
+    
+    /// 指定した悩みの返信一覧を取得
+    private func fetchReplies(for nayamiID: String, at index: Int) {
+        db.collection("nayami").document(nayamiID).collection("replies")
+            .order(by: "createdAt", descending: false)
+            .getDocuments { [weak self] snapshot, error in
+                if let error = error {
+                    print("返信の取得に失敗: \(error.localizedDescription)")
+                    return
+                }
+                
+                guard let documents = snapshot?.documents else { return }
+                
+                let replies = documents.map { doc in
+                    NayamiReply(id: doc.documentID, data: doc.data())
+                }
+                
+                DispatchQueue.main.async {
+                    if index < (self?.nayamiList.count ?? 0) {
+                        self?.nayamiList[index].replies = replies
+                    }
+                }
+            }
+    }
+    
+    /// 新しい悩みをFirestoreに追加
     func addNayami(_ text: String) {
-        let NayamiReply = Mynayami(text: text, createdAt: Date())
-        nayamiList.insert(NayamiReply, at: 0) // 新しい投稿を先頭に
+        // ログインしていない場合はエラー
+        guard let userId = Auth.auth().currentUser?.uid else {
+            self.errorMessage = "ログインが必要です"
+            return
+        }
+        
+        // Firestoreからユーザー情報を取得して投稿
+        db.collection("users").document(userId).getDocument { [weak self] document, error in
+            guard let self = self else { return }
+            
+            var username = "匿名"
+            var userIconUrl: String? = nil
+            
+            if let document = document, document.exists {
+                let data = document.data()
+                username = data?["username"] as? String ?? "匿名"
+                userIconUrl = data?["userIconUrl"] as? String
+            }
+            
+            let nayamiData: [String: Any] = [
+                "text": text,
+                "userId": userId,
+                "username": username,
+                "userIconUrl": userIconUrl as Any,
+                "createdAt": Timestamp(date: Date())
+            ]
+            
+            self.db.collection("nayami").addDocument(data: nayamiData) { error in
+                if let error = error {
+                    print("悩みの投稿に失敗: \(error.localizedDescription)")
+                    self.errorMessage = "投稿に失敗しました"
+                }
+            }
+        }
     }
     
-    // 悩みをIDで削除
-    func deleteNayami(by id: UUID) {
-        nayamiList.removeAll(where: { $0.id == id })
+    /// 指定IDの悩みをFirestoreから削除
+    func deleteNayami(by id: String) {
+        db.collection("nayami").document(id).delete { [weak self] error in
+            if let error = error {
+                print("悩みの削除に失敗: \(error.localizedDescription)")
+                self?.errorMessage = "削除に失敗しました"
+            }
+        }
     }
     
-    // 特定の悩みに返信を追加
-    func addReply(_ replyText: String, to nayamiID: UUID) {
-        guard let index = nayamiList.firstIndex(where: { $0.id == nayamiID }) else { return }
-        let newReply = NayamiReply(text: replyText, createdAt: Date())
-        nayamiList[index].replies.append(newReply)
+    /// 指定した悩みに返信を追加
+    func addReply(_ replyText: String, to nayamiID: String) {
+        let data: [String: Any] = [
+            "text": replyText,
+            "createdAt": Timestamp(date: Date())
+        ]
+        
+        db.collection("nayami").document(nayamiID).collection("replies")
+            .addDocument(data: data) { [weak self] error in
+                if let error = error {
+                    print("返信の投稿に失敗: \(error.localizedDescription)")
+                    self?.errorMessage = "返信に失敗しました"
+                } else {
+                    // 返信追加後にリストを更新
+                    if let index = self?.nayamiList.firstIndex(where: { $0.id == nayamiID }) {
+                        self?.fetchReplies(for: nayamiID, at: index)
+                    }
+                }
+            }
     }
 }
 
 struct Nayami: View {
-    @StateObject private var viewModel =
-    NayamiViewModel()
-    @State private var comments: [NayamiReply] = []
+    @StateObject private var viewModel = NayamiViewModel()
     @State private var newComment: String = ""
     
     @State private var showConfirmPostAlert = false
-    @State private var showConfirmDeleteCommentAlert = false
     @State private var showConfirmDeleteNayamiAlert = false
-    @State private var indexSetToDelete: IndexSet?
-    @State private var nayamiIDToDelete: UUID?
+    @State private var showLoginRequiredAlert = false
+    @State private var nayamiIDToDelete: String?
     
     var body: some View {
-        VStack {
-            HStack {
-                TextField("コメントを入力してください", text: $newComment)
-                    .textFieldStyle(RoundedBorderTextFieldStyle())
-                
-                Button("投稿") {
-                    let trimmed = newComment.trimmingCharacters(in: .whitespacesAndNewlines)
-                    if trimmed.isEmpty {
-                        return
+        NavigationView {
+            VStack {
+                // 投稿入力欄
+                HStack {
+                    TextField("悩みを入力してください", text: $newComment)
+                        .textFieldStyle(RoundedBorderTextFieldStyle())
+                    
+                    Button("投稿") {
+                        // ログインチェック
+                        if !viewModel.isLoggedIn {
+                            showLoginRequiredAlert = true
+                            return
+                        }
+                        
+                        let trimmed = newComment.trimmingCharacters(in: .whitespacesAndNewlines)
+                        if trimmed.isEmpty {
+                            return
+                        }
+                        showConfirmPostAlert = true
                     }
-                    showConfirmPostAlert = true
+                    .foregroundColor(.button)
                 }
-            }
-            .padding()
-            
-            List {
-                ForEach(comments) { comment in
-                    Text(comment.text)
-                }
-                .onDelete(perform: { offsets in
-                    indexSetToDelete = offsets
-                    showConfirmDeleteCommentAlert = true
-                })
-            }
-            
-            // 悩み一覧
-            List {
-                ForEach(viewModel.nayamiList) { nayami in
-                    HStack(spacing: 0) {
+                .padding()
+                
+                // 悩み一覧（X風UI）
+                List {
+                    ForEach(viewModel.nayamiList) { nayami in
                         NavigationLink(destination: NayamiDetailView(nayamiID: nayami.id, NayamiviewModel: viewModel)) {
-                            VStack(alignment: .leading, spacing: 5) {
-                                Text(nayami.text)
-                                    .font(.body)
+                            HStack(alignment: .top, spacing: 12) {
+                                // プロフィールアイコン
+                                Circle()
+                                    .fill(Color.gray.opacity(0.3))
+                                    .frame(width: 40, height: 40)
+                                    .overlay {
+                                        Image(systemName: "person.fill")
+                                            .foregroundColor(.gray)
+                                    }
                                 
-                                HStack {
-                                    Text(formatDate(nayami.createdAt))
-                                        .font(.caption)
-                                        .foregroundColor(.gray)
-                                    
-                                    Spacer()
-                                    
-                                    if !nayami.replies.isEmpty {
-                                        Label("\(nayami.replies.count)", systemImage: "bubble.left")
+                                // 投稿内容
+                                VStack(alignment: .leading, spacing: 4) {
+                                    // ユーザー名と日時
+                                    HStack(spacing: 8) {
+                                        Text(nayami.username)
+                                            .font(.subheadline)
+                                            .fontWeight(.semibold)
+                                        
+                                        // 自分の投稿にはバッジ
+                                        if nayami.isMyPost {
+                                            Text("自分")
+                                                .font(.caption2)
+                                                .padding(.horizontal, 6)
+                                                .padding(.vertical, 2)
+                                                .background(Color.button.opacity(0.2))
+                                                .foregroundColor(.button)
+                                                .cornerRadius(4)
+                                        }
+                                        
+                                        Spacer()
+                                        
+                                        Text(formatRelativeTime(nayami.createdAt))
                                             .font(.caption)
-                                            .foregroundColor(.blue)
+                                            .foregroundColor(.gray)
+                                        
+                                        // メニューボタン（自分の投稿のみ）
+                                        if nayami.isMyPost {
+                                            Menu {
+                                                Button(role: .destructive) {
+                                                    nayamiIDToDelete = nayami.id
+                                                    showConfirmDeleteNayamiAlert = true
+                                                } label: {
+                                                    Label("削除", systemImage: "trash")
+                                                }
+                                            } label: {
+                                                Image(systemName: "ellipsis")
+                                                    .foregroundColor(.gray)
+                                            }
+                                        }
+                                    }
+                                    
+                                    // 投稿本文
+                                    Text(nayami.text)
+                                        .font(.body)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                    
+                                    // 返信数
+                                    if !nayami.replies.isEmpty {
+                                        HStack(spacing: 4) {
+                                            Image(systemName: "bubble.left")
+                                                .font(.caption)
+                                            Text("\(nayami.replies.count)")
+                                                .font(.caption)
+                                        }
+                                        .foregroundColor(.gray)
+                                        .padding(.top, 4)
                                     }
                                 }
                             }
-                            .padding(.vertical, 5)
+                            .padding(.vertical, 8)
                         }
-                        
-                        // メニューボタン
-                        Menu {
-                            Button(role: .destructive) {
-                                nayamiIDToDelete = nayami.id
-                                showConfirmDeleteNayamiAlert = true
-                            } label: {
-                                Label("削除", systemImage: "trash")
-                            }
-                        } label: {
-                            Image(systemName: "ellipsis")
-                                .foregroundColor(.gray)
-                                .padding(.leading, 8)
-                        }
+                        .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
                     }
                 }
+                .listStyle(.plain)
+                .navigationTitle("みんなの悩み")
             }
-        
-            
-            .navigationTitle("マイ悩み")
-            .frame(width: nil)
-            
-        }
-        
-        // 投稿確認アラート
-        .alert("投稿しますか？", isPresented: $showConfirmPostAlert) {
-            Button("キャンセル", role: .cancel) { }
-            Button("OK") {
-                let trimmed = newComment.trimmingCharacters(in: .whitespacesAndNewlines)
-                viewModel.addNayami(trimmed)
-                newComment = ""
+            // ログイン必要アラート
+            .alert("ログインが必要です", isPresented: $showLoginRequiredAlert) {
+                Button("OK", role: .cancel) { }
+            } message: {
+                Text("悩みを投稿するにはログインしてください")
             }
-        }
-        // コメント削除確認アラート
-        .alert("本当に削除しますか？", isPresented: $showConfirmDeleteCommentAlert, presenting: indexSetToDelete) { indexSet in
-            Button("キャンセル", role: .cancel) {
-                indexSetToDelete = nil
-            }
-            Button("削除", role: .destructive) {
-                if let offsets = indexSetToDelete {
-                    comments.remove(atOffsets: offsets)
-                    indexSetToDelete = nil
+            // 投稿確認アラート
+            .alert("投稿しますか？", isPresented: $showConfirmPostAlert) {
+                Button("キャンセル", role: .cancel) { }
+                Button("OK") {
+                    let trimmed = newComment.trimmingCharacters(in: .whitespacesAndNewlines)
+                    viewModel.addNayami(trimmed)
+                    newComment = ""
                 }
             }
-        }
-        // 悩み削除確認アラート
-        .alert("この悩みを削除しますか？", isPresented: $showConfirmDeleteNayamiAlert) {
-            Button("キャンセル", role: .cancel) {
-                nayamiIDToDelete = nil
-            }
-            Button("削除", role: .destructive) {
-                if let id = nayamiIDToDelete {
-                    viewModel.deleteNayami(by: id)
+            // 悩み削除確認アラート
+            .alert("この悩みを削除しますか？", isPresented: $showConfirmDeleteNayamiAlert) {
+                Button("キャンセル", role: .cancel) {
                     nayamiIDToDelete = nil
+                }
+                Button("削除", role: .destructive) {
+                    if let id = nayamiIDToDelete {
+                        viewModel.deleteNayami(by: id)
+                        nayamiIDToDelete = nil
+                    }
                 }
             }
         }
@@ -169,7 +361,7 @@ struct Mynayami_Previews: PreviewProvider {
     }
 }
 
-// 日付フォーマット
+/// 日付を「yy/MM/dd HH:mm」形式でフォーマット
 private func formatDate(_ date: Date) -> String {
     let formatter = DateFormatter()
     formatter.dateStyle = .short
@@ -178,9 +370,33 @@ private func formatDate(_ date: Date) -> String {
     return formatter.string(from: date)
 }
 
+/// 相対時間を表示（「〇分前」など）
+private func formatRelativeTime(_ date: Date) -> String {
+    let now = Date()
+    let interval = now.timeIntervalSince(date)
+    
+    if interval < 60 {
+        return "たった今"
+    } else if interval < 3600 {
+        let minutes = Int(interval / 60)
+        return "\(minutes)分前"
+    } else if interval < 86400 {
+        let hours = Int(interval / 3600)
+        return "\(hours)時間前"
+    } else if interval < 604800 {
+        let days = Int(interval / 86400)
+        return "\(days)日前"
+    } else {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "M/d"
+        formatter.locale = Locale(identifier: "ja_JP")
+        return formatter.string(from: date)
+    }
+}
+
 // 悩み詳細画面（返信表示・追加）
 struct NayamiDetailView: View {
-    let nayamiID: UUID
+    let nayamiID: String
     @ObservedObject var NayamiviewModel: NayamiViewModel
     @State private var replyText: String = ""
     @State private var showConfirmReplyAlert = false
@@ -232,9 +448,9 @@ struct NayamiDetailView: View {
                         .cornerRadius(8)
                 }
                 .disabled(replyText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                .padding(.horizontal)
+             .padding(.horizontal)
             }
-            .padding(.vertical)
+       .padding(.vertical)
             
             // 返信一覧
             if let replies = nayami?.replies, !replies.isEmpty {
@@ -264,12 +480,19 @@ struct NayamiDetailView: View {
             }
         }
         .navigationTitle("悩み詳細")
-        .navigationBarItems(trailing: Button(action: {
-            showConfirmDeleteAlert = true
-        }) {
-            Image(systemName: "trash")
-                .foregroundColor(.red)
-        })
+        .toolbar {
+            // 自分の投稿の場合のみ削除ボタンを表示
+            if nayami?.isMyPost == true {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button(action: {
+                        showConfirmDeleteAlert = true
+                    }) {
+                        Image(systemName: "trash")
+                            .foregroundColor(.red)
+                    }
+                }
+            }
+        }
         // 返信確認アラート
         .alert("確認", isPresented: $showConfirmReplyAlert) {
             Button("送信") {
@@ -294,7 +517,7 @@ struct NayamiDetailView: View {
         }
     }
     
-    // 日付フォーマット
+    /// 日付を「yy/MM/dd HH:mm」形式でフォーマット
     private func formatDate(_ date: Date) -> String {
         let formatter = DateFormatter()
         formatter.dateStyle = .short

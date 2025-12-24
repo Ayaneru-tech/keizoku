@@ -11,6 +11,7 @@ struct HomeView: View {
     @State private var mokuhyo = ""
     @State private var selectedDate: Date = Date()
     @State private var todos: [TodoItem] = []
+    @State private var showPlanView = false
     
     let saveKey = "TodoList"
     let mokuhyoKey = "Mokuhyo" // 目標保存用のキー
@@ -24,89 +25,101 @@ struct HomeView: View {
     }
     
     var body: some View {
-        VStack(spacing: 0) {
-            Spacer()
-                .frame(height: 30)
-            
-            TextField("目標を入力", text: $mokuhyo)
-                .font(.title2)
-                .fontWeight(.medium)
-                .multilineTextAlignment(.center)
-                .autocorrectionDisabled()
-                .padding(.horizontal)
-                .onSubmit {
-                    // 入力完了時に保存
-                    saveMokuhyo()
-                }
-                .onChange(of: mokuhyo) { _ in
-                    // 入力中も自動保存
-                    saveMokuhyo()
-                }
-            
-            Spacer()
-                .frame(height: 30)
-    
-         CalendarWrapper(onDateSelected: { date in
-            selectedDate = date
-            })
-         .equatable()
-          .frame(height: 340)
-            
-            // 選択日のToDo一覧（カレンダーの下に表示）
-            VStack(spacing: 8) {
-                Text(formatDateForDisplay(selectedDate))
-                    .font(.headline)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal)
+        NavigationStack {
+            VStack(spacing: 0) {
+                Spacer()
+                    .frame(height: 30)
                 
-                if todosForSelectedDate.isEmpty {
-                    Text("この日のToDoはありません")
-                        .foregroundColor(.gray)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else {
-                    List(todosForSelectedDate) { todo in
-                        HStack {
-                            Image(systemName: todo.isCompleted ? "checkmark.circle.fill" : "circle")
-                                .foregroundColor(todo.isCompleted ? .button : .secondary)
-                            VStack(alignment: .leading, spacing: 2) {
-                                HStack {
-                                    Text(todo.title)
-                                        .strikethrough(todo.isCompleted, color: .gray)
-                                        .foregroundColor(todo.isCompleted ? .gray : .primary)
-                                    if todo.notificationEnabled && !todo.isCompleted {
-                                        Image(systemName: "bell.fill")
-                                            .font(.caption)
-                                            .foregroundColor(.button)
+                TextField("目標を入力", text: $mokuhyo)
+                    .font(.title2)
+                    .fontWeight(.medium)
+                    .multilineTextAlignment(.center)
+                    .autocorrectionDisabled()
+                    .padding(.horizontal)
+                    .onSubmit {
+                        // 入力完了時に保存
+                        saveMokuhyo()
+                    }
+                    .onChange(of: mokuhyo) { _ in
+                        // 入力中も自動保存
+                        saveMokuhyo()
+                    }
+                
+                Spacer()
+                    .frame(height: 30)
+                
+                
+                CalendarWrapper(onDateSelected: { date in
+                    selectedDate = date
+                })
+                .equatable()
+                .frame(height: 340)
+                
+                // 選択日のToDo一覧（カレンダーの下に表示）
+                VStack(spacing: 8) {
+                    HStack {
+                        Text(formatDateForDisplay(selectedDate))
+                            .font(.headline)
+                        
+                        
+                        NavigationLink(destination: PlanView()){
+                            Image(systemName: "plus")
+                                .font(.title2)
+                                .foregroundColor(.button)
+                        }
+                        
+                    }
+                    
+                    
+                    if todosForSelectedDate.isEmpty {
+                        Text("この日の予定・ToDoはありません")
+                            .foregroundColor(.gray)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    } else {
+                        List(todosForSelectedDate) { todo in
+                            HStack {
+                                Image(systemName: todo.isCompleted ? "checkmark.circle.fill" : "circle")
+                                    .foregroundColor(todo.isCompleted ? .button : .secondary)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    HStack {
+                                        Text(todo.title)
+                                            .strikethrough(todo.isCompleted, color: .gray)
+                                            .foregroundColor(todo.isCompleted ? .gray : .primary)
+                                        if todo.notificationEnabled && !todo.isCompleted {
+                                            Image(systemName: "bell.fill")
+                                                .font(.caption)
+                                                .foregroundColor(.button)
+                                        }
                                     }
-                                }
-                                Text(formatTime(todo.date))
-                                    .font(.caption)
-                                    .foregroundColor(.gray)
-                                
-                                // 通知日時を表示
-                                if todo.notificationEnabled,
-                                   let notifyDate = todo.notificationDate,
-                                   !todo.isCompleted {
-                                    HStack(spacing: 2) {
-                                        Image(systemName: "clock")
-                                            .font(.caption2)
-                                        Text("通知: \(formatDateTime(notifyDate))")
-                                            .font(.caption2)
+                                    Text(formatTime(todo.date))
+                                        .font(.caption)
+                                        .foregroundColor(.gray)
+                                    
+                                    // 通知日時を表示
+                                    if todo.notificationEnabled,
+                                       let notifyDate = todo.notificationDate,
+                                       !todo.isCompleted {
+                                        HStack(spacing: 2) {
+                                            Image(systemName: "clock")
+                                                .font(.caption2)
+                                            Text("通知: \(formatDateTime(notifyDate))")
+                                                .font(.caption2)
+                                        }
+                                        .foregroundColor(.button)
                                     }
-                                    .foregroundColor(.button)
                                 }
                             }
                         }
+                        .listStyle(.plain)
                     }
-                    .listStyle(.plain)
                 }
+                .frame(height: 150) // 高さを固定してカレンダーのズレを防止
+                .padding(.top, 4)
             }
-            .frame(height: 150) // 高さを固定してカレンダーのズレを防止
-            .padding(.top, 4)
-        }
-        .onAppear {
-            loadTodos()
-            loadMokuhyo()
+            .onAppear {
+                loadTodos()
+                loadMokuhyo()
+            }
         }
     }
     

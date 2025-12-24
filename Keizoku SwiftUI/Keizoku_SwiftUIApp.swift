@@ -8,15 +8,26 @@
 import SwiftUI
 import Firebase
 
-@main
-struct Keizoku_SwiftUIApp: App {
-    init(){
+// AppDelegateを追加
+class AppDelegate: NSObject, UIApplicationDelegate {
+    func application(_ application: UIApplication,
+                     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey : Any]? = nil) -> Bool {
         FirebaseApp.configure()
-    }
-    var body: some Scene {
-        WindowGroup {
-            ContentView()
-                .background(Color.background)
-        }
+        return true
     }
 }
+
+@main
+struct Keizoku_SwiftUIApp: App {
+    // AppDelegateを接続
+    @UIApplicationDelegateAdaptor(AppDelegate.self) var delegate
+    
+    var body: some Scene {
+        WindowGroup {
+            RootView()
+                .background(Color.background)
+        }
+        .modelContainer(for: Memo.self)
+    }
+}
+

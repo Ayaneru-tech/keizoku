@@ -93,7 +93,7 @@ struct PlanView: View {
             VStack {
                 // 入力欄
                 VStack(spacing: 10) {
-                    TextField("Todoを入力", text: $newTitle)
+                    TextField("予定を入力", text: $newTitle)
                         .textFieldStyle(RoundedBorderTextFieldStyle())
                         .padding(.horizontal)
                     

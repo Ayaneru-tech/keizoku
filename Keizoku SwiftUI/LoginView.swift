@@ -6,93 +6,123 @@
 //
 import SwiftUI
 import FirebaseAuth
+
 struct LoginView: View {
     
-    @State public var mail:String = ""
-    @State public var password:String = ""
-    @State public var errorMessage:String = ""
-    
-    
-    @State public var stateLogin:Bool = false  // ログイン状態
+    @State private var mail: String = ""
+    @State private var password: String = ""
+    @State private var errorMessage: String = ""
+    @State private var showSignUpSheet: Bool = false
+    @AppStorage("isLoggedIn") var isLoggedIn = false
     
     var body: some View {
-        VStack(spacing: 30){
+        NavigationView {
+            
+            VStack(spacing: 20) {
+                
+             Spacer()
+                
+            Text("ログイン")
+                .font(.largeTitle)
+                .fontWeight(.bold)
+                .padding(.bottom, 20)
+            
+            // エラーメッセージ
+            if !errorMessage.isEmpty {
+                Text(errorMessage)
+                    .foregroundColor(.red)
+                    .font(.caption)
+                    .padding(.horizontal)
+            }
             
             // メールアドレス
             TextField("メールアドレスを入力してください",text: $mail)
                 .textFieldStyle(RoundedBorderTextFieldStyle())
-                .padding()
+                .autocapitalization(.none)
+                .keyboardType(.emailAddress)
+                .padding(.horizontal)
             
             // パスワード
             SecureField("パスワードを入力してください",text:$password)
                 .textFieldStyle(RoundedBorderTextFieldStyle())
-                .padding()
+                .padding(.horizontal)
             
-            // 認証
-            Button(
-                action:{
-                    if(self.mail == ""){
-                        self.errorMessage = "メールアドレスが入力されていません"
-                    } else if(self.password == ""){
-                        self.errorMessage = "パスワードが入力されていません"
-                    } else {
-                       
-                        Auth.auth().signIn(withEmail: self.mail, password: self.password) { authResult, error in
-                                    if authResult?.user != nil {
-                                        // ログイン成功処理
-                                        print("success")
-                                        self.stateLogin = true
-                                    } else {
-                                        // ログイン失敗処理
-                                        if let error = error as NSError?, let errorCode = AuthErrorCode(rawValue: error.code) {
-                                            switch errorCode {
-                                            case .invalidEmail:
-                                                self.errorMessage = "メールアドレスの形式が正しくありません"
-                                            case .userNotFound, .wrongPassword:
-                                                self.errorMessage = "メールアドレス、またはパスワードが間違っています"
-                                            case .userDisabled:
-                                                self.errorMessage = "このユーザーアカウントは無効化されています"
-                                            default:
-                                                self.errorMessage = error.domain
-                                            }
-                                        }
-                                    }
-                                }
-                    }
-                }, label:{
-                    Text("ログインする")
-                })
+            // ログインボタン
+            Button(action: login) {
+                Text("ログインする")
+                    .frame(maxWidth: .infinity)
+                    .padding()
+                    .background(Color.button)
+                    .foregroundColor(.white)
+                    .cornerRadius(10)
+            }
+            .padding(.horizontal)
+            .padding(.top, 10)
             
+            // 新規登録リンク
+            Button(action: {
+                showSignUpSheet = true
+            }) {
+                HStack(spacing: 4) {
+                    Text("アカウントをお持ちでないですか？")
+                        .foregroundColor(.gray)
+                    Text("新規登録")
+                        .foregroundColor(.button)
+                        .fontWeight(.semibold)
+                }
+                .font(.subheadline)
+            }
+            .padding(.top, 10)
             
-            // アカウント削除
-            Button(
-                action:{
-                    let user = Auth.auth().currentUser
-                    user?.delete { error in
-                      if let error = error {
-                        // An error happened.
-                      } else {
-                        print("削除成功")
-                      }
-                    }
-                }, label:{
-                    Text("アカウント削除する")
-                })
+            Spacer()
+        }
+        .padding()
+        .sheet(isPresented: $showSignUpSheet) {
+            SignUpView()
+        }
         }
     }
     
-    struct LoginRetain:View{
+    /// ログイン処理
+    func login() {
+        errorMessage = ""
         
-        var body: some View {
-            Text("Login完了")
-            Button(
-                action:{
-                    let user = Auth.auth().currentUser
-                    var _ = print(user)
-                }, label:{
-                    Text("状態保持テスト")
-            })
-       }
+        if mail.isEmpty {
+            errorMessage = "メールアドレスが入力されていません"
+            return
+        }
+        
+        if password.isEmpty {
+            errorMessage = "パスワードが入力されていません"
+            return
+        }
+        
+        Auth.auth().signIn(withEmail: mail, password: password) { authResult, error in
+            if authResult?.user != nil {
+                // ログイン成功
+                print("ログイン成功")
+               
+
+                // 認証成功後
+                isLoggedIn = true
+                print(isLoggedIn)
+
+            } else {
+                // ログイン失敗
+                if let error = error as NSError?, let errorCode = AuthErrorCode(rawValue: error.code) {
+                    switch errorCode {
+                    case .invalidEmail:
+                        errorMessage = "メールアドレスの形式が正しくありません"
+                    case .userNotFound, .wrongPassword:
+                        errorMessage = "メールアドレス、またはパスワードが間違っています"
+                    case .userDisabled:
+                        errorMessage = "このユーザーアカウントは無効化されています"
+                    default:
+                        errorMessage = error.localizedDescription
+                    }
+                }
+            }
+        }
     }
 }
 

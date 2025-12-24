@@ -46,6 +46,9 @@ extension UIImage {
             Tab("Myproblem",systemImage: "arrow.left.arrow.right"){
                 Nayami()
             }
+            Tab("Words",systemImage: "book"){
+                MemoView()
+            }
             Tab("User",systemImage: "person"){
                 UserView()
             }

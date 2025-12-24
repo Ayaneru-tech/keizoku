@@ -27,7 +27,7 @@ struct TodoItem: Identifiable, Codable, Equatable {
 }
 
 // 通知マネージャー
-class NotificationManager { 
+class NotificationManager {
     static let shared = NotificationManager()
     
     // 通知の許可をリクエスト
@@ -112,7 +112,7 @@ struct TodoListView: View {
                         HStack {
                             Image(systemName: newNotificationEnabled ? "bell.fill" : "bell.slash")
                                 .foregroundColor(newNotificationEnabled ? .button : .gray)
-                            Text("通知  ON/OFF")
+                            Text("通知")
                         }
                     }
                     .padding(.horizontal)

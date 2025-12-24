@@ -12,6 +12,7 @@ struct UserView: View {
     @State private var isLoggedIn = false
     @State private var userEmail = ""
     @State private var username = ""
+
     
     var body: some View {
         NavigationView {
