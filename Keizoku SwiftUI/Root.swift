@@ -6,21 +6,33 @@
 //
 
 import SwiftUI
+import FirebaseAuth
 
 struct RootView: View {
-    @AppStorage("isLoggedIn") var isLoggedIn = false
-
+    @State private var isLoggedIn: Bool = false
+    @State private var isCheckingAuth: Bool = true
+    
     var body: some View {
         Group {
-            if isLoggedIn {
+            if isCheckingAuth {
+                ProgressView()
+            } else if isLoggedIn{
                 ContentView()
-            } else {
+            }else{
                 LoginView()
             }
         }
         .onAppear {
-            print("🔍 RootView 表示")
-            print("🔍 isLoggedIn =", isLoggedIn)
+            observeAuthState()
+        }
+    }
+    private func observeAuthState(){
+        Auth.auth().addStateDidChangeListener{
+            _,user in
+            isLoggedIn = (user != nil)
+            isCheckingAuth = false
         }
     }
 }
+    
+

@@ -43,6 +43,7 @@ struct CalendarView: UIViewRepresentable {
         fsCalendar.appearance.selectionColor = UIColor.button.withAlphaComponent(0.4)
         fsCalendar.appearance.borderSelectionColor = .button
         fsCalendar.appearance.borderRadius = 1
+        fsCalendar.appearance.titleSelectionColor = .black
         
         // ✅ デリゲートを設定
         fsCalendar.delegate = context.coordinator

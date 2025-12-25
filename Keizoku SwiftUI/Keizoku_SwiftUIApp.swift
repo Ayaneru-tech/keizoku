@@ -27,7 +27,8 @@ struct Keizoku_SwiftUIApp: App {
             RootView()
                 .background(Color.background)
         }
-        .modelContainer(for: Memo.self)
+        .modelContainer(for: [Memo.self, Todo.self])
+        
     }
 }
 

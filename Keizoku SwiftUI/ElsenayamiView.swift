@@ -108,7 +108,7 @@ struct ReplyView: View {
                 List(replies) { reply in
                     Text(reply.text)
                 }
-                .frame(height: 200)
+                
             }
         }
         .padding()
