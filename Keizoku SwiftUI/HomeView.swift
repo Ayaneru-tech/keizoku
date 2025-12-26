@@ -6,12 +6,18 @@
 //
 
 import SwiftUI
+import SwiftData
 
 struct HomeView: View {
     @State private var mokuhyo = ""
     @State private var selectedDate: Date = Date()
-    @State private var todos: [Item] = []
+
     @State private var showPlanView = false
+    @Environment(\.modelContext) private var modelContext
+    
+    // ✅ Todo だけ取得（SwiftData対応）
+    @Query(sort: \Item.date)
+    private var items: [Item]
     
     let saveKey = "TodoList"
     let mokuhyoKey = "Mokuhyo" // 目標保存用のキー
@@ -19,7 +25,7 @@ struct HomeView: View {
     // 選択された日付のToDo一覧を取得
     var todosForSelectedDate: [Item] {
         let calendar = Calendar.current
-        return todos.filter { todo in
+        return items.filter { todo in
             calendar.isDate(todo.date, inSameDayAs: selectedDate)
         }
     }
@@ -115,17 +121,8 @@ struct HomeView: View {
                 .padding(.top, 4)
             }
             .onAppear {
-                loadTodos()
                 loadMokuhyo()
             }
-        }
-    }
-    
-    /// UserDefaultsからToDo一覧を読み込み
-    func loadTodos() {
-        if let savedData = UserDefaults.standard.data(forKey: saveKey),
-           let decoded = try? JSONDecoder().decode([Item].self, from: savedData) {
-            todos = decoded
         }
     }
     
