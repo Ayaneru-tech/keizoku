@@ -43,10 +43,10 @@ extension UIImage {
             Tab("Todo", systemImage: "list.bullet") {
                 TodoListView()
             }
-            Tab("Myproblem",systemImage: "arrow.left.arrow.right"){
+            Tab("Nayamispace",systemImage: "arrow.left.arrow.right"){
                 Nayami()
             }
-            Tab("Words",systemImage: "book"){
+            Tab("Wordbox",systemImage: "book"){
                 MemoView()
             }
             Tab("User",systemImage: "person"){

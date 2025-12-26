@@ -10,8 +10,10 @@ import Firebase
 
 // AppDelegateを追加
 class AppDelegate: NSObject, UIApplicationDelegate {
-    func application(_ application: UIApplication,
-                     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey : Any]? = nil) -> Bool {
+    func application(
+        _ application: UIApplication,
+        didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+    ) -> Bool {
         FirebaseApp.configure()
         return true
     }
@@ -27,8 +29,10 @@ struct Keizoku_SwiftUIApp: App {
             RootView()
                 .background(Color.background)
         }
-        .modelContainer(for: [Memo.self, Todo.self])
-        
+        // ✅ SwiftData models actually used in the app
+        .modelContainer(for: [
+            Memo.self,
+            Item.self
+        ])
     }
 }
-

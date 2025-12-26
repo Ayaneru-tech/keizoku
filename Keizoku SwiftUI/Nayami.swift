@@ -220,7 +220,7 @@ struct Nayami: View {
     @State private var nayamiIDToDelete: String?
     
     var body: some View {
-        NavigationView {
+        NavigationStack{
             VStack {
                 // 投稿入力欄
                 HStack {
@@ -323,7 +323,7 @@ struct Nayami: View {
                     }
                 }
                 .listStyle(.plain)
-                .navigationTitle("みんなの悩み")
+                .navigationTitle("悩み広場")
             }
             // ログイン必要アラート
             .alert("ログインが必要です", isPresented: $showLoginRequiredAlert) {

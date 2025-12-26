@@ -10,14 +10,14 @@ import SwiftUI
 struct HomeView: View {
     @State private var mokuhyo = ""
     @State private var selectedDate: Date = Date()
-    @State private var todos: [TodoItem] = []
+    @State private var todos: [Item] = []
     @State private var showPlanView = false
     
     let saveKey = "TodoList"
     let mokuhyoKey = "Mokuhyo" // 目標保存用のキー
     
     // 選択された日付のToDo一覧を取得
-    var todosForSelectedDate: [TodoItem] {
+    var todosForSelectedDate: [Item] {
         let calendar = Calendar.current
         return todos.filter { todo in
             calendar.isDate(todo.date, inSameDayAs: selectedDate)
@@ -56,19 +56,18 @@ struct HomeView: View {
                 .frame(height: 340)
                 
                 // 選択日のToDo一覧（カレンダーの下に表示）
-                VStack(spacing: 8) {
-                    HStack {
-                        Text(formatDateForDisplay(selectedDate))
-                            .font(.headline)
-                        
-                        
-                        NavigationLink(destination: PlanView()){
-                            Image(systemName: "plus")
-                                .font(.title2)
-                                .foregroundColor(.button)
-                        }
-                        
-                    }
+               VStack(spacing: 8) {
+                   HStack{
+                       Text(formatDateForDisplay(selectedDate))
+                           .font(.headline)
+                       
+                       
+                       NavigationLink(destination: PlanView(selectedDate: selectedDate)){
+                           Image(systemName: "plus")
+                               .font(.title2)
+                               .foregroundColor(.button)
+                       }
+                   }
                     
                     
                     if todosForSelectedDate.isEmpty {
@@ -78,8 +77,7 @@ struct HomeView: View {
                     } else {
                         List(todosForSelectedDate) { todo in
                             HStack {
-                                Image(systemName: todo.isCompleted ? "checkmark.circle.fill" : "circle")
-                                    .foregroundColor(todo.isCompleted ? .button : .secondary)
+
                                 VStack(alignment: .leading, spacing: 2) {
                                     HStack {
                                         Text(todo.title)
@@ -126,7 +124,7 @@ struct HomeView: View {
     /// UserDefaultsからToDo一覧を読み込み
     func loadTodos() {
         if let savedData = UserDefaults.standard.data(forKey: saveKey),
-           let decoded = try? JSONDecoder().decode([TodoItem].self, from: savedData) {
+           let decoded = try? JSONDecoder().decode([Item].self, from: savedData) {
             todos = decoded
         }
     }
