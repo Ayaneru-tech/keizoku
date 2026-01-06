@@ -639,6 +639,137 @@ struct Nayami: View {
     }
 }
 
+// ブロックリスト表示画面
+struct BlockedUsersView: View {
+    @StateObject private var viewModel = BlockedUsersViewModel()
+    @Environment(\.dismiss) var dismiss
+    
+    var body: some View {
+        NavigationView {
+            Group {
+                if viewModel.blockedUsers.isEmpty {
+                    VStack(spacing: 20) {
+                        Image(systemName: "hand.raised.slash")
+                            .font(.system(size: 60))
+                            .foregroundColor(.gray)
+                        Text("ブロック中のユーザーはいません")
+                            .font(.headline)
+                            .foregroundColor(.gray)
+                    }
+                } else {
+                    List {
+                        ForEach(viewModel.blockedUsers, id: \.userId) { blockedUser in
+                            HStack {
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(blockedUser.username)
+                                        .font(.body)
+                                    Text("ブロック日: \(formatDate(blockedUser.blockedAt))")
+                                        .font(.caption)
+                                        .foregroundColor(.gray)
+                                }
+                                
+                                Spacer()
+                                
+                                Button("解除") {
+                                    viewModel.unblockUser(userId: blockedUser.userId)
+                                }
+                                .foregroundColor(.button)
+                            }
+                        }
+                    }
+                }
+            }
+            .navigationTitle("ブロックリスト")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("閉じる") {
+                        dismiss()
+                    }
+                }
+            }
+        }
+    }
+    
+    private func formatDate(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy/MM/dd"
+        formatter.locale = Locale(identifier: "ja_JP")
+        return formatter.string(from: date)
+    }
+}
+
+// ブロックリスト用のデータモデル
+struct BlockedUser {
+    let userId: String
+    let username: String
+    let blockedAt: Date
+}
+
+// ブロックリスト用のViewModel
+class BlockedUsersViewModel: ObservableObject {
+    @Published var blockedUsers: [BlockedUser] = []
+    
+    private let db = Firestore.firestore()
+    private var listener: ListenerRegistration?
+    
+    init() {
+        fetchBlockedUsers()
+    }
+    
+    deinit {
+        listener?.remove()
+    }
+    
+    func fetchBlockedUsers() {
+        guard let currentUserId = Auth.auth().currentUser?.uid else {
+            return
+        }
+        
+        listener = db.collection("users").document(currentUserId)
+            .collection("blockedUsers")
+            .order(by: "blockedAt", descending: true)
+            .addSnapshotListener { [weak self] snapshot, error in
+                if let error = error {
+                    print("ブロックリストの取得に失敗: \(error.localizedDescription)")
+                    return
+                }
+                
+                guard let documents = snapshot?.documents else { return }
+                
+                self?.blockedUsers = documents.compactMap { doc in
+                    let data = doc.data()
+                    guard let username = data["blockedUsername"] as? String,
+                          let timestamp = data["blockedAt"] as? Timestamp else {
+                        return nil
+                    }
+                    return BlockedUser(
+                        userId: doc.documentID,
+                        username: username,
+                        blockedAt: timestamp.dateValue()
+                    )
+                }
+            }
+    }
+    
+    func unblockUser(userId: String) {
+        guard let currentUserId = Auth.auth().currentUser?.uid else {
+            return
+        }
+        
+        db.collection("users").document(currentUserId)
+            .collection("blockedUsers").document(userId)
+            .delete { error in
+                if let error = error {
+                    print("ブロック解除に失敗: \(error.localizedDescription)")
+                } else {
+                    print("ブロックを解除しました")
+                }
+            }
+    }
+}
+
+
 struct Mynayami_Previews: PreviewProvider {
     static var previews: some View {
         Nayami()
@@ -675,6 +806,85 @@ private func formatRelativeTime(_ date: Date) -> String {
         formatter.dateFormat = "M/d"
         formatter.locale = Locale(identifier: "ja_JP")
         return formatter.string(from: date)
+    }
+}
+
+    
+    private func formatDate(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy/MM/dd"
+        formatter.locale = Locale(identifier: "ja_JP")
+        return formatter.string(from: date)
+    }
+}
+
+// ブロックリスト用のデータモデル
+struct BlockedUser {
+    let userId: String
+    let username: String
+    let blockedAt: Date
+}
+
+// ブロックリスト用のViewModel
+class BlockedUsersViewModel: ObservableObject {
+    @Published var blockedUsers: [BlockedUser] = []
+    
+    private let db = Firestore.firestore()
+    private var listener: ListenerRegistration?
+    
+    init() {
+        fetchBlockedUsers()
+    }
+    
+    deinit {
+        listener?.remove()
+    }
+    
+    func fetchBlockedUsers() {
+        guard let currentUserId = Auth.auth().currentUser?.uid else {
+            return
+        }
+        
+        listener = db.collection("users").document(currentUserId)
+            .collection("blockedUsers")
+            .order(by: "blockedAt", descending: true)
+            .addSnapshotListener { [weak self] snapshot, error in
+                if let error = error {
+                    print("ブロックリストの取得に失敗: \(error.localizedDescription)")
+                    return
+                }
+                
+                guard let documents = snapshot?.documents else { return }
+                
+                self?.blockedUsers = documents.compactMap { doc in
+                    let data = doc.data()
+                    guard let username = data["blockedUsername"] as? String,
+                          let timestamp = data["blockedAt"] as? Timestamp else {
+                        return nil
+                    }
+                    return BlockedUser(
+                        userId: doc.documentID,
+                        username: username,
+                        blockedAt: timestamp.dateValue()
+                    )
+                }
+            }
+    }
+    
+    func unblockUser(userId: String) {
+        guard let currentUserId = Auth.auth().currentUser?.uid else {
+            return
+        }
+        
+        db.collection("users").document(currentUserId)
+            .collection("blockedUsers").document(userId)
+            .delete { error in
+                if let error = error {
+                    print("ブロック解除に失敗: \(error.localizedDescription)")
+                } else {
+                    print("ブロックを解除しました")
+                }
+            }
     }
 }
 
@@ -908,57 +1118,7 @@ struct ReportContentView: View {
                 Text("この\(contentType)を「\(selectedReason.description)」として報告しますか？")
             }
         }
-        // ブロックリスト表示画面
-        struct BlockedUsersView: View {
-            @StateObject private var viewModel = BlockedUsersViewModel()
-            @Environment(\.dismiss) var dismiss
-            
-            var body: some View {
-                NavigationView {
-                    Group {
-                        if viewModel.blockedUsers.isEmpty {
-                            VStack(spacing: 20) {
-                                Image(systemName: "hand.raised.slash")
-                                    .font(.system(size: 60))
-                                    .foregroundColor(.gray)
-                                Text("ブロック中のユーザーはいません")
-                                    .font(.headline)
-                                    .foregroundColor(.gray)
-                            }
-                        } else {
-                            List {
-                                ForEach(viewModel.blockedUsers, id: \.userId) { blockedUser in
-                                    HStack {
-                                        VStack(alignment: .leading, spacing: 4) {
-                                            Text(blockedUser.username)
-                                                .font(.body)
-                                            Text("ブロック日: \(formatDate(blockedUser.blockedAt))")
-                                                .font(.caption)
-                                                .foregroundColor(.gray)
-                                        }
-                                        
-                                        Spacer()
-                                        
-                                        Button("解除") {
-                                            viewModel.unblockUser(userId: blockedUser.userId)
-                                        }
-                                        .foregroundColor(.button)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    .navigationTitle("ブロックリスト")
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar {
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button("閉じる") {
-                                dismiss()
-                            }
-                        }
-                    }
-                }
-            }
+    
             
             private func formatDate(_ date: Date) -> String {
                 let formatter = DateFormatter()
@@ -1038,7 +1198,7 @@ struct ReportContentView: View {
             }
         }
     }
-}
+
         
 #Preview {
     Spacer()
