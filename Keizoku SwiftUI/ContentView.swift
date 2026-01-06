@@ -24,12 +24,20 @@ extension UIImage {
         
         
         init() {
-            // 非選択時の画像、テキスト色
-            UITabBar.appearance().unselectedItemTintColor = .lightGray
-            // タブ背景色
-            UITabBar.appearance().backgroundImage = UIImage.imageWithColor(.background, size: CGSize(width: 1.0, height: 1.0))
-            // タブボCannotーダー色
-            UITabBar.appearance().shadowImage = UIImage.imageWithColor(.button, size: CGSize(width: 1.0, height: 1.0))
+            let appearance = UITabBarAppearance()
+                    appearance.configureWithOpaqueBackground()
+                    appearance.backgroundColor = .white
+                    
+              appearance.stackedLayoutAppearance.normal.iconColor = .lightGray
+                    appearance.stackedLayoutAppearance.normal.titleTextAttributes = [.foregroundColor: UIColor.lightGray]
+                    
+                    appearance.stackedLayoutAppearance.selected.iconColor = .button
+                    appearance.stackedLayoutAppearance.selected.titleTextAttributes = [.foregroundColor: UIColor.button]
+                    
+                    appearance.shadowColor = .lightGray
+                    
+                    UITabBar.appearance().standardAppearance = appearance
+                    UITabBar.appearance().scrollEdgeAppearance = appearance
            
         }
         

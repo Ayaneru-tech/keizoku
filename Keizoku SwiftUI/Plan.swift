@@ -1,41 +1,49 @@
+//import SwiftUI
+//import UserNotifications
+//import SwiftData
+
 import SwiftUI
 import UserNotifications
+import SwiftData
 
 struct PlanView: View {
-    @State private var todos: [Item] = []
-    
-    // HomeViewから渡される日付
+
+    @Environment(\.modelContext) private var modelContext
+
+    // ✅ SwiftData から取得
+    @Query(sort: \Item.date)
+    private var items: [Item]
+
+    // HomeView から渡される日付
     @State private var selectedDate: Date
-    
+
     @State private var newTitle: String = ""
     @State private var newDate: Date
     @State private var newNotificationEnabled: Bool = true
     @State private var newNotificationDate: Date
-    
-    let saveKey = "TodoList"
-    
-    // ✅ 選択した日の予定だけ
+
+    // ✅ 選択した日の Plan だけ
     var filteredTodos: [Item] {
-        todos.filter {
+        items.filter {
+            $0.tag == .plan &&
             Calendar.current.isDate($0.date, inSameDayAs: selectedDate)
         }
     }
-    
+
     // ✅ イニシャライザ
     init(selectedDate: Date) {
         _selectedDate = State(initialValue: selectedDate)
         _newDate = State(initialValue: selectedDate)
         _newNotificationDate = State(initialValue: selectedDate)
     }
-    
+
     var body: some View {
         VStack {
-            // 入力欄
             VStack(spacing: 10) {
                 TextField("予定を入力", text: $newTitle)
-                    .textFieldStyle(RoundedBorderTextFieldStyle())
+                    .textFieldStyle(.roundedBorder)
                     .padding(.horizontal)
-                
+
                 HStack {
                     Image(systemName: "calendar")
                         .foregroundColor(.button)
@@ -43,12 +51,17 @@ struct PlanView: View {
                     Spacer()
                     DatePicker("", selection: $newDate)
                         .labelsHidden()
-                        .datePickerStyle(.compact)
                 }
                 .padding(.horizontal)
-                
+
                 Toggle(isOn: $newNotificationEnabled) {
-                    Label("通知", systemImage: "bell")
+                    Label {
+                        Text("通知")
+                            .foregroundColor(.primary)
+                    } icon: {
+                        Image(systemName: "bell")
+                            .foregroundColor(Color(red: 1.0, green: 160/255, blue: 50/255))
+                    }
                 }
                 .padding(.horizontal)
                 .onChange(of: newNotificationEnabled) { enabled in
@@ -56,7 +69,7 @@ struct PlanView: View {
                         newNotificationDate = newDate
                     }
                 }
-                
+
                 if newNotificationEnabled {
                     HStack {
                         Image(systemName: "clock")
@@ -65,96 +78,82 @@ struct PlanView: View {
                         Spacer()
                         DatePicker("", selection: $newNotificationDate)
                             .labelsHidden()
-                            .datePickerStyle(.compact)
                     }
                     .padding(.horizontal)
                 }
-                
-                Button(action: addTodo) {
+
+                Button(action: addPlan) {
                     Label("追加", systemImage: "plus.circle.fill")
                         .font(.title2)
-                        .foregroundColor(.button)
+                        .foregroundColor(Color(red: 1.0, green: 160/255, blue: 50/255))
+                    
                 }
             }
             .padding(.vertical)
-            
+
             Divider()
-            
-            // ✅ 選択した日の予定のみ表示
+
             List {
-                ForEach(filteredTodos) { todo in
+                ForEach(filteredTodos) { plan in
                     VStack(alignment: .leading, spacing: 6) {
                         HStack {
-                            Text(todo.title)
+                            Text(plan.title)
                             Spacer()
-                            if todo.notificationEnabled {
+                            if plan.notificationEnabled {
                                 Image(systemName: "bell.fill")
                                     .font(.caption)
-                                    .foregroundColor(.button)
+                                    .foregroundColor(Color(red: 1.0, green: 160/255, blue: 50/255))
                             }
                         }
-                        
-                        Text(formatDate(todo.date))
+
+                        Text(formatDate(plan.date))
                             .font(.subheadline)
                             .foregroundColor(.gray)
                     }
-                    .padding(.vertical, 4)
                 }
-                .onDelete(perform: deleteTodo)
+                .onDelete(perform: deletePlan)
             }
         }
         .navigationTitle("予定")
         .toolbar { EditButton() }
         .onAppear {
             NotificationManager.shared.requestPermission()
-            loadTodos()
         }
-        .onChange(of: todos) { _ in saveTodos() }
     }
-    
+
     // MARK: - Logic
-    
-    func addTodo() {
+
+    func addPlan() {
         let trimmed = newTitle.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty else { return }
-        
+
         let newItem = Item(
             title: trimmed,
             date: newDate,
             notificationEnabled: newNotificationEnabled,
-            notificationDate: newNotificationEnabled ? newNotificationDate : nil
+            notificationDate: newNotificationEnabled ? newNotificationDate : nil,
+            tag: .plan
         )
-        
-        todos.append(newItem)
-        saveTodos()
-        
+
+        modelContext.insert(newItem)
+        try? modelContext.save()
+
         if newNotificationEnabled {
             NotificationManager.shared.scheduleNotification(for: newItem)
         }
-        
+
         newTitle = ""
         newDate = selectedDate
         newNotificationDate = selectedDate
     }
-    
-    func deleteTodo(at offsets: IndexSet) {
-        let targets = offsets.map { filteredTodos[$0] }
-        todos.removeAll { targets.contains($0) }
-    }
-    
-    func saveTodos() {
-        if let encoded = try? JSONEncoder().encode(todos) {
-            UserDefaults.standard.set(encoded, forKey: saveKey)
+
+    func deletePlan(at offsets: IndexSet) {
+        for index in offsets {
+            modelContext.delete(filteredTodos[index])
         }
+        try? modelContext.save()
     }
-    
-    func loadTodos() {
-        if let data = UserDefaults.standard.data(forKey: saveKey),
-           let decoded = try? JSONDecoder().decode([Item].self, from: data) {
-            todos = decoded
-        }
-    }
-    
+
     func formatDate(_ date: Date) -> String {
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy/MM/dd HH:mm"

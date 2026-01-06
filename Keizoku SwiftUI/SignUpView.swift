@@ -17,120 +17,171 @@ struct SignUpView: View {
     @State private var errorMessage: String = ""
     @State private var isLoading: Bool = false
     @State private var showSuccessAlert: Bool = false
+    @State private var agreedToTerms: Bool = false
+    @State private var showTermsSheet: Bool = false
     
     @Environment(\.dismiss) var dismiss
     
     var body: some View {
-        NavigationView {
-            ScrollView {
-                VStack(spacing: 20) {
-                    
-                    Text("新規登録")
-                        .font(.largeTitle)
-                        .fontWeight(.bold)
-                        .padding(.top, 30)
-                    
-                    // エラーメッセージ
-                    if !errorMessage.isEmpty {
-                        Text(errorMessage)
-                            .foregroundColor(.red)
-                            .font(.caption)
+            NavigationView {
+                ScrollView {
+                    VStack(spacing: 20) {
+                        
+                        Text("新規登録")
+                            .font(.largeTitle)
+                            .fontWeight(.bold)
+                            .padding(.top, 30)
+                        
+                        // エラーメッセージ
+                        if !errorMessage.isEmpty {
+                            Text(errorMessage)
+                                .foregroundColor(.red)
+                                .font(.caption)
+                                .padding(.horizontal)
+                                .multilineTextAlignment(.center)
+                        }
+                        
+                        VStack(spacing: 15) {
+                            // ユーザー名
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text("ユーザー名")
+                                    .font(.caption)
+                                    .foregroundColor(.gray)
+                                TextField("ユーザー名", text: $username)
+                                    .textFieldStyle(RoundedBorderTextFieldStyle())
+                                    .autocapitalization(.none)
+                            }
                             .padding(.horizontal)
-                            .multilineTextAlignment(.center)
-                    }
-                    
-                    VStack(spacing: 15) {
-                        // ユーザー名
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text("ユーザー名")
-                                .font(.caption)
-                                .foregroundColor(.gray)
-                            TextField("ユーザー名", text: $username)
-                                .textFieldStyle(RoundedBorderTextFieldStyle())
-                                .autocapitalization(.none)
+                            
+                            // メールアドレス
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text("メールアドレス")
+                                    .font(.caption)
+                                    .foregroundColor(.gray)
+                                TextField("メールアドレス", text: $email)
+                                    .textFieldStyle(RoundedBorderTextFieldStyle())
+                                    .autocapitalization(.none)
+                                    .keyboardType(.emailAddress)
+                            }
+                            .padding(.horizontal)
+                            
+                            // パスワード
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text("パスワード（6文字以上）")
+                                    .font(.caption)
+                                    .foregroundColor(.gray)
+                                SecureField("パスワード", text: $password)
+                                    .textFieldStyle(RoundedBorderTextFieldStyle())
+                            }
+                            .padding(.horizontal)
+                            
+                            // パスワード確認
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text("パスワード（確認）")
+                                    .font(.caption)
+                                    .foregroundColor(.gray)
+                                SecureField("パスワード（確認）", text: $confirmPassword)
+                                    .textFieldStyle(RoundedBorderTextFieldStyle())
+                            }
+                            .padding(.horizontal)
                         }
-                        .padding(.horizontal)
+                        .padding(.top, 20)
                         
-                        // メールアドレス
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text("メールアドレス")
-                                .font(.caption)
-                                .foregroundColor(.gray)
-                            TextField("メールアドレス", text: $email)
-                                .textFieldStyle(RoundedBorderTextFieldStyle())
-                                .autocapitalization(.none)
-                                .keyboardType(.emailAddress)
+                        // 利用規約への同意
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack(alignment: .top, spacing: 8) {
+                                Button(action: {
+                                    agreedToTerms.toggle()
+                                }) {
+                                    Image(systemName: agreedToTerms ? "checkmark.square.fill" : "square")
+                                        .font(.title3)
+                                        .foregroundColor(agreedToTerms ? .button : .gray)
+                                }
+                                
+                                VStack(alignment: .leading, spacing: 4) {
+                                    HStack(spacing: 4) {
+                                        Text("利用規約")
+                                            .font(.body)
+                                        Text("に同意します")
+                                            .font(.body)
+                                    }
+                                    
+                                    Button(action: {
+                                        showTermsSheet = true
+                                    }) {
+                                        Text("利用規約を確認する")
+                                            .font(.caption)
+                                            .foregroundColor(.button)
+                                            .underline()
+                                    }
+                                }
+                            }
+                            
+                            if !agreedToTerms {
+                                Text("※ 登録には利用規約への同意が必要です")
+                                    .font(.caption)
+                                    .foregroundColor(.red)
+                            }
                         }
                         .padding(.horizontal)
+                        .padding(.top, 10)
                         
-                        // パスワード
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text("パスワード（6文字以上）")
-                                .font(.caption)
-                                .foregroundColor(.gray)
-                            SecureField("パスワード", text: $password)
-                                .textFieldStyle(RoundedBorderTextFieldStyle())
+                        // 登録ボタン
+                        Button(action: {
+                            signUp()
+                        }) {
+                            if isLoading {
+                                ProgressView()
+                                    .progressViewStyle(CircularProgressViewStyle(tint: .white))
+                                    .frame(maxWidth: .infinity)
+                                    .padding()
+                            } else {
+                                Text("登録する")
+                                    .frame(maxWidth: .infinity)
+                                    .padding()
+                                    .background(agreedToTerms ? Color.button : Color.gray)
+                                    .foregroundColor(.white)
+                                    .cornerRadius(10)
+                            }
                         }
+                        .disabled(isLoading || !agreedToTerms)
                         .padding(.horizontal)
+                        .padding(.top, 20)
                         
-                        // パスワード確認
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text("パスワード（確認）")
-                                .font(.caption)
-                                .foregroundColor(.gray)
-                            SecureField("パスワード（確認）", text: $confirmPassword)
-                                .textFieldStyle(RoundedBorderTextFieldStyle())
-                        }
-                        .padding(.horizontal)
+                        Spacer()
                     }
-                    .padding(.top, 20)
-                    
-                    // 登録ボタン
-                    Button(action: {
-                        signUp()
-                    }) {
-                        if isLoading {
-                            ProgressView()
-                                .progressViewStyle(CircularProgressViewStyle(tint: .white))
-                                .frame(maxWidth: .infinity)
-                                .padding()
-                        } else {
-                            Text("登録する")
-                                .frame(maxWidth: .infinity)
-                                .padding()
-                                .background(Color.button)
-                                .foregroundColor(.white)
-                                .cornerRadius(10)
-                        }
-                    }
-                    .disabled(isLoading)
-                    .padding(.horizontal)
-                    .padding(.top, 20)
-                    
-                    Spacer()
                 }
-            }
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("キャンセル") {
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("キャンセル") {
+                            dismiss()
+                        }
+                    }
+                }
+                // 登録成功アラート
+                .alert("登録完了", isPresented: $showSuccessAlert) {
+                    Button("OK") {
                         dismiss()
                     }
+                } message: {
+                    Text("アカウントが作成されました")
                 }
-            }
-            // 登録成功アラート
-            .alert("登録完了", isPresented: $showSuccessAlert) {
-                Button("OK") {
-                    dismiss()
+                // 利用規約表示シート
+                .sheet(isPresented: $showTermsSheet) {
+                    TermsOfServiceView()
                 }
-            } message: {
-                Text("アカウントが作成されました")
             }
         }
-    }
     
     /// 新規登録処理
     func signUp() {
+        
+        if !agreedToTerms {
+                   errorMessage = "利用規約に同意してください"
+                   return
+               }
+        
         // バリデーション
         errorMessage = ""
         

@@ -117,7 +117,6 @@ struct HomeView: View {
                         .listStyle(.plain)
                     }
                 }
-                .frame(height: 150) // 高さを固定してカレンダーのズレを防止
                 .padding(.top, 4)
             }
             .onAppear {
