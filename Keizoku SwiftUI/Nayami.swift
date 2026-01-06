@@ -251,6 +251,14 @@ class NayamiViewModel: ObservableObject {
     
     /// 新しい悩みをFirestoreに追加
     func addNayami(_ text: String) {
+        
+        // コンテンツフィルタリング
+                let validation = ContentFilter.validateContent(text)
+                if !validation.isValid {
+                    self.errorMessage = validation.reason ?? "不適切な内容が含まれています"
+                    return
+                }
+        
         // ログインしていない場合はエラー
         guard let userId = Auth.auth().currentUser?.uid else {
             self.errorMessage = "ログインが必要です"
@@ -299,6 +307,14 @@ class NayamiViewModel: ObservableObject {
     
     /// 指定した悩みに返信を追加
     func addReply(_ replyText: String, to nayamiID: String) {
+        
+        // コンテンツフィルタリング
+               let validation = ContentFilter.validateContent(replyText)
+               if !validation.isValid {
+                   self.errorMessage = validation.reason ?? "不適切な内容が含まれています"
+                   return
+               }
+        
         let data: [String: Any] = [
             "text": replyText,
             "createdAt": Timestamp(date: Date())
@@ -587,6 +603,15 @@ struct Nayami: View {
                         Text("ご報告ありがとうございます。内容を確認し、24時間以内に適切な対応を行います。")
                     }
         
+        // コンテンツフィルタリングエラーアラート
+                    .alert("投稿できません", isPresented: .constant(viewModel.errorMessage != nil)) {
+                        Button("OK") {
+                            viewModel.errorMessage = nil
+                        }
+                    } message: {
+                        Text(viewModel.errorMessage ?? "")
+                    }
+        
         // ブロック確認アラート
                    .alert("ユーザーをブロック", isPresented: $showBlockConfirmAlert) {
                        Button("キャンセル", role: .cancel) {
@@ -799,14 +824,14 @@ struct NayamiDetailView: View {
                     Text("ご報告ありがとうございます。内容を確認し、24時間以内に適切な対応を行います。")
                 }
         
-        
-        
-                    // 報告完了アラート
-                    .alert("報告を送信しました", isPresented: $showReportSuccessAlert) {
-                        Button("OK", role: .cancel) { }
-                    } message: {
-                        Text("ご報告ありがとうございます。内容を確認し、24時間以内に適切な対応を行います。")
+        // コンテンツフィルタリングエラーアラート（返信用）
+                .alert("投稿できません", isPresented: .constant(NayamiviewModel.errorMessage != nil)) {
+                    Button("OK") {
+                        NayamiviewModel.errorMessage = nil
                     }
+                } message: {
+                    Text(NayamiviewModel.errorMessage ?? "")
+                }
         
     }
     
