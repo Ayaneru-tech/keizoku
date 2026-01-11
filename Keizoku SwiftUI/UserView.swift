@@ -9,15 +9,15 @@ struct UserView: View {
     @State private var showLogoutAlert = false
     @State private var showLoginSheet = false
     @State private var showEditUsernameSheet = false
-    @State private var isLoggedIn = false
-    @State private var userEmail = ""
-    @State private var username = ""
     @State private var showDeleteAccountAlert = false
     @State private var showFinalDeleteConfirm = false
     @State private var isDeletingAccount = false
     @State private var deleteErrorMessage = ""
     @State private var showBlockedUsersSheet = false
-    
+    @State private var isLoggedIn = false
+    @State private var userEmail = ""
+    @State private var username = ""
+
     
     var body: some View {
         NavigationView {
@@ -38,7 +38,7 @@ struct UserView: View {
                                     .font(.system(size: 30))
                                     .foregroundColor(.accentColor)
                             }
-                                         .buttonStyle(.borderless)
+                            .buttonStyle(.borderless)
                         }
                 } else {
                     Circle()
@@ -58,11 +58,34 @@ struct UserView: View {
                                     .font(.system(size: 30))
                                     .foregroundColor(.accentColor)
                             }
-                                         .buttonStyle(.borderless)
+                            .buttonStyle(.borderless)
                         }
                 }
                 
                 // ユーザー情報
+                VStack(spacing: 8) {
+                    if isLoggedIn {
+                        Text(username.isEmpty ? "ユーザー" : username)
+                            .font(.title2)
+                            .fontWeight(.bold)
+                        Text(userEmail)
+                            .font(.caption)
+                            .foregroundColor(.gray)
+                        Text("ログイン中")
+                            .font(.caption)
+                            .foregroundColor(.green)
+                    } else {
+                        Text("未ログイン")
+                            .font(.headline)
+                            .foregroundColor(.gray)
+                    }
+                }
+                .padding(.top, 10)
+                
+                Divider()
+                    .padding(.horizontal)
+                
+                // メニュー
                 VStack(spacing: 15) {
                     if isLoggedIn {
                         // ユーザー名編集ボタン
@@ -80,117 +103,25 @@ struct UserView: View {
                             .background(Color.button.opacity(0.1))
                             .cornerRadius(10)
                         }
+                        .padding(.horizontal)
                         
-                        // ブロックリスト表示シート
-                        .sheet(isPresented: $showBlockedUsersSheet) {
-                            BlockedUsersView()
-                        }
-                        
-                        // アカウント削除確認アラート（1回目）
-                        .alert("アカウント削除の確認", isPresented: $showDeleteAccountAlert) {
-                            Button("キャンセル", role: .cancel) { }
-                            Button("削除する", role: .destructive) {
-                                showFinalDeleteConfirm = true
+                        // ブロックリストボタン
+                        Button(action: {
+                            showBlockedUsersSheet = true
+                        }) {
+                            HStack {
+                                Image(systemName: "hand.raised.fill")
+                                Text("ブロックリスト")
+                                Spacer()
+                                Image(systemName: "chevron.right")
                             }
-                        } message: {
-                            Text("アカウントを削除すると、すべてのデータが削除され、復元できません。本当に削除しますか？")
-                        }
-                        // アカウント削除最終確認アラート（2回目）
-                        .alert("最終確認", isPresented: $showFinalDeleteConfirm) {
-                            Button("キャンセル", role: .cancel) { }
-                            Button("完全に削除", role: .destructive) {
-                                deleteAccount()
-                            }
-                        } message: {
-                            Text("この操作は取り消せません。アカウントとすべての投稿データが完全に削除されます。")
-                        }
-                        // 削除エラーアラート
-                        .alert("削除エラー", isPresented: .constant(!deleteErrorMessage.isEmpty)) {
-                            Button("OK") {
-                                deleteErrorMessage = ""
-                            }
-                        } message: {
-                            Text(deleteErrorMessage)
+                            .foregroundColor(.button)
+                            .padding()
+                            .background(Color.button.opacity(0.1))
+                            .cornerRadius(10)
                         }
                         .padding(.horizontal)
                         
-                            private func formatDate(_ date: Date) -> String {
-                                let formatter = DateFormatter()
-                                formatter.dateFormat = "yyyy/MM/dd"
-                                formatter.locale = Locale(identifier: "ja_JP")
-                                return formatter.string(from: date)
-                            }
-                        }
-                        
-                        // ブロックリスト用のデータモデル
-                        struct BlockedUser {
-                            let userId: String
-                            let username: String
-                            let blockedAt: Date
-                        }
-                        
-                        // ブロックリスト用のViewModel
-                        class BlockedUsersViewModel: ObservableObject {
-                            @Published var blockedUsers: [BlockedUser] = []
-                            
-                            private let db = Firestore.firestore()
-                            private var listener: ListenerRegistration?
-                            
-                            init() {
-                                fetchBlockedUsers()
-                            }
-                            
-                            deinit {
-                                listener?.remove()
-                            }
-                            
-                            func fetchBlockedUsers() {
-                                guard let currentUserId = Auth.auth().currentUser?.uid else {
-                                    return
-                                }
-                                
-                                listener = db.collection("users").document(currentUserId)
-                                    .collection("blockedUsers")
-                                    .order(by: "blockedAt", descending: true)
-                                    .addSnapshotListener { [weak self] snapshot, error in
-                                        if let error = error {
-                                            print("ブロックリストの取得に失敗: \(error.localizedDescription)")
-                                            return
-                                        }
-                                        
-                                        guard let documents = snapshot?.documents else { return }
-                                        
-                                        self?.blockedUsers = documents.compactMap { doc in
-                                            let data = doc.data()
-                                            guard let username = data["blockedUsername"] as? String,
-                                                  let timestamp = data["blockedAt"] as? Timestamp else {
-                                                return nil
-                                            }
-                                            return BlockedUser(
-                                                userId: doc.documentID,
-                                                username: username,
-                                                blockedAt: timestamp.dateValue()
-                                            )
-                                        }
-                                    }
-                            }
-                            
-                            func unblockUser(userId: String) {
-                                guard let currentUserId = Auth.auth().currentUser?.uid else {
-                                    return
-                                }
-                                
-                                db.collection("users").document(currentUserId)
-                                    .collection("blockedUsers").document(userId)
-                                    .delete { error in
-                                        if let error = error {
-                                            print("ブロック解除に失敗: \(error.localizedDescription)")
-                                        } else {
-                                            print("ブロックを解除しました")
-                                        }
-                                    }
-                            }
-                        }
                         // ログアウトボタン
                         Button(action: {
                             showLogoutAlert = true
@@ -249,9 +180,9 @@ struct UserView: View {
             .navigationTitle("ユーザー")
             .onAppear {
                 checkLoginStatus()
-            }            .onChange(of: selectedItem) { _ in
+            }
+            .onChange(of: selectedItem) { _ in
                 loadImage()
-                
             }
             // ログアウト確認アラート
             .alert("ログアウトしますか？", isPresented: $showLogoutAlert) {
@@ -270,9 +201,38 @@ struct UserView: View {
                     username = newUsername
                 }
             }
+            // ブロックリスト表示シート
+            .sheet(isPresented: $showBlockedUsersSheet) {
+                BlockedUsersView()
+            }
+            // アカウント削除確認アラート（1回目）
+            .alert("アカウント削除の確認", isPresented: $showDeleteAccountAlert) {
+                Button("キャンセル", role: .cancel) { }
+                Button("削除する", role: .destructive) {
+                    showFinalDeleteConfirm = true
+                }
+            } message: {
+                Text("アカウントを削除すると、すべてのデータが削除され、復元できません。本当に削除しますか？")
+            }
+            // アカウント削除最終確認アラート（2回目）
+            .alert("最終確認", isPresented: $showFinalDeleteConfirm) {
+                Button("キャンセル", role: .cancel) { }
+                Button("完全に削除", role: .destructive) {
+                    deleteAccount()
+                }
+            } message: {
+                Text("この操作は取り消せません。アカウントとすべての投稿データが完全に削除されます。")
+            }
+            // 削除エラーアラート
+            .alert("削除エラー", isPresented: .constant(!deleteErrorMessage.isEmpty)) {
+                Button("OK") {
+                    deleteErrorMessage = ""
+                }
+            } message: {
+                Text(deleteErrorMessage)
+            }
         }
     }
-    
     
     /// ログイン状態を確認してユーザー情報を取得
     func checkLoginStatus() {
@@ -324,95 +284,166 @@ struct UserView: View {
         }
     }
     
-    // ユーザー名編集画面
-    struct EditUsernameView: View {
-        @State private var newUsername: String
-        var onSave: (String) -> Void
-        
-        @State private var isSaving = false
-        @State private var errorMessage = ""
-        @Environment(\.dismiss) var dismiss
-        
-        init(currentUsername: String, onSave: @escaping (String) -> Void) {
-            _newUsername = State(initialValue: currentUsername)
-            self.onSave = onSave
+    /// アカウント削除処理
+    func deleteAccount() {
+        guard let user = Auth.auth().currentUser else {
+            deleteErrorMessage = "ユーザー情報を取得できませんでした"
+            return
         }
         
-        var body: some View {
-            NavigationView {
-                VStack(spacing: 20) {
-                    TextField("ユーザー名", text: $newUsername)
-                        .textFieldStyle(RoundedBorderTextFieldStyle())
-                        .padding()
-                    
-                    if !errorMessage.isEmpty {
-                        Text(errorMessage)
-                            .foregroundColor(.red)
-                            .font(.caption)
-                    }
-                    
-                    Spacer()
-                }
-                .padding(.top, 20)
-                .navigationTitle("ユーザー名編集")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("キャンセル") {
-                            dismiss()
-                        }
-                    }
-                    
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("保存") {
-                            saveUsername()
-                        }
-                        .disabled(isSaving || newUsername.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    }
-                }
-            }
-        }
+        let userId = user.uid
+        isDeletingAccount = true
+        deleteErrorMessage = ""
         
-        /// ユーザー名を保存
-        func saveUsername() {
-            guard let userId = Auth.auth().currentUser?.uid else {
-                errorMessage = "ログイン状態を確認できません"
-                return
-            }
-            
-            let trimmed = newUsername.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !trimmed.isEmpty else {
-                errorMessage = "ユーザー名を入力してください"
-                return
-            }
-            
-            isSaving = true
-            errorMessage = ""
-            
-            let db = Firestore.firestore()
-            // setDataでmerge: trueを使うことで、ドキュメントがなくても作成される
-            db.collection("users").document(userId).setData([
-                "username": trimmed,
-                "updatedAt": Timestamp(date: Date())
-            ], merge: true) { error in
-                isSaving = false
-                
+        let db = Firestore.firestore()
+        
+        // 削除処理を順次実行
+        // 1. ユーザーの投稿（悩み）を削除
+        db.collection("nayami")
+            .whereField("userId", isEqualTo: userId)
+            .getDocuments { snapshot, error in
                 if let error = error {
-                    print("ユーザー名保存エラー: \(error.localizedDescription)")
-                    errorMessage = "保存に失敗しました: \(error.localizedDescription)"
-                } else {
-                    print("ユーザー名を保存しました: \(trimmed)")
-                    onSave(trimmed)
-                    dismiss()
+                    print("投稿データの取得エラー: \(error.localizedDescription)")
+                }
+                
+                // 各投稿とそのサブコレクション（返信）を削除
+                let documents = snapshot?.documents ?? []
+                let group = DispatchGroup()
+                
+                for document in documents {
+                    group.enter()
+                    // 返信を削除
+                    db.collection("nayami").document(document.documentID)
+                        .collection("replies").getDocuments { repliesSnapshot, _ in
+                            for reply in repliesSnapshot?.documents ?? [] {
+                                reply.reference.delete()
+                            }
+                            // 投稿本体を削除
+                            document.reference.delete()
+                            group.leave()
+                        }
+                }
+                
+                group.notify(queue: .main) {
+                    // 2. Firestoreのユーザー情報を削除
+                    db.collection("users").document(userId).delete { error in
+                        if let error = error {
+                            print("ユーザー情報の削除エラー: \(error.localizedDescription)")
+                        }
+                        
+                        // 3. Firebase Authenticationからユーザーを削除
+                        user.delete { error in
+                            self.isDeletingAccount = false
+                            
+                            if let error = error as NSError? {
+                                print("アカウント削除エラー: \(error.localizedDescription)")
+                                
+                                // 再認証が必要な場合
+                                if let errorCode = AuthErrorCode(rawValue: error.code),
+                                   errorCode == .requiresRecentLogin {
+                                    self.deleteErrorMessage = "セキュリティのため、再度ログインしてから削除してください"
+                                } else {
+                                    self.deleteErrorMessage = "アカウントの削除に失敗しました: \(error.localizedDescription)"
+                                }
+                            } else {
+                                // 削除成功
+                                print("アカウントが正常に削除されました")
+                                self.isLoggedIn = false
+                                self.userEmail = ""
+                                self.username = ""
+                            }
+                        }
+                    }
+                }
+            }
+    }
+}
+
+// ユーザー名編集画面
+struct EditUsernameView: View {
+    @State private var newUsername: String
+    var onSave: (String) -> Void
+    
+    @State private var isSaving = false
+    @State private var errorMessage = ""
+    @Environment(\.dismiss) var dismiss
+    
+    init(currentUsername: String, onSave: @escaping (String) -> Void) {
+        _newUsername = State(initialValue: currentUsername)
+        self.onSave = onSave
+    }
+    
+    var body: some View {
+        NavigationView {
+            VStack(spacing: 20) {
+                TextField("ユーザー名", text: $newUsername)
+                    .textFieldStyle(RoundedBorderTextFieldStyle())
+                    .padding()
+                
+                if !errorMessage.isEmpty {
+                    Text(errorMessage)
+                        .foregroundColor(.red)
+                        .font(.caption)
+                }
+                
+                Spacer()
+            }
+            .padding(.top, 20)
+            .navigationTitle("ユーザー名編集")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("キャンセル") {
+                        dismiss()
+                    }
+                }
+                
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("保存") {
+                        saveUsername()
+                    }
+                    .disabled(isSaving || newUsername.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
             }
         }
     }
-
-
     
-    
-    
-    #Preview {
-        UserView()
+    /// ユーザー名を保存
+    func saveUsername() {
+        guard let userId = Auth.auth().currentUser?.uid else {
+            errorMessage = "ログイン状態を確認できません"
+            return
+        }
+        
+        let trimmed = newUsername.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            errorMessage = "ユーザー名を入力してください"
+            return
+        }
+        
+        isSaving = true
+        errorMessage = ""
+        
+        let db = Firestore.firestore()
+        // setDataでmerge: trueを使うことで、ドキュメントがなくても作成される
+        db.collection("users").document(userId).setData([
+            "username": trimmed,
+            "updatedAt": Timestamp(date: Date())
+        ], merge: true) { error in
+            isSaving = false
+            
+            if let error = error {
+                print("ユーザー名保存エラー: \(error.localizedDescription)")
+                errorMessage = "保存に失敗しました: \(error.localizedDescription)"
+            } else {
+                print("ユーザー名を保存しました: \(trimmed)")
+                onSave(trimmed)
+                dismiss()
+            }
+        }
     }
+}
+
+#Preview {
+    UserView()
+}
