@@ -477,10 +477,6 @@ struct Nayami: View {
                                         
                                         Spacer()
                                         
-                                        Text(formatRelativeTime(nayami.createdAt))
-                                            .font(.caption)
-                                            .foregroundColor(.gray)
-                                        
                                         // メニューボタン
                                         Menu {
                                             // 自分の投稿の場合は削除ボタン
@@ -514,6 +510,10 @@ struct Nayami: View {
                                                 Image(systemName: "ellipsis")
                                                     .foregroundColor(.gray)
                                         }
+                                        
+                                        Text(formatRelativeTime(nayami.createdAt))
+                                            .font(.caption)
+                                            .foregroundColor(.gray)
                                     }
                                     
                                     // 投稿本文
