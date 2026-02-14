@@ -15,13 +15,13 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
-		488894312E62FB7400EB3EBE /* Keizoku SwiftUI.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Keizoku SwiftUI.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		488894312E62FB7400EB3EBE /* Motikeep.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Motikeep.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		484010882E45980700966BC3 /* Keizoku SwiftUI */ = {
+		484010882E45980700966BC3 /* Motikeep */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			path = "Keizoku SwiftUI";
+			path = Motikeep;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -45,17 +45,17 @@
 		4840107D2E45980700966BC3 = {
 			isa = PBXGroup;
 			children = (
-				484010882E45980700966BC3 /* Keizoku SwiftUI */,
-				488894312E62FB7400EB3EBE /* Keizoku SwiftUI.app */,
+				484010882E45980700966BC3 /* Motikeep */,
+				488894312E62FB7400EB3EBE /* Motikeep.app */,
 			);
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		484010852E45980700966BC3 /* Keizoku SwiftUI */ = {
+		484010852E45980700966BC3 /* Motikeep */ = {
 			isa = PBXNativeTarget;
-			buildConfigurationList = 484010912E45980800966BC3 /* Build configuration list for PBXNativeTarget "Keizoku SwiftUI" */;
+			buildConfigurationList = 484010912E45980800966BC3 /* Build configuration list for PBXNativeTarget "Motikeep" */;
 			buildPhases = (
 				484010822E45980700966BC3 /* Sources */,
 				484010832E45980700966BC3 /* Frameworks */,
@@ -66,9 +66,9 @@
 			dependencies = (
 			);
 			fileSystemSynchronizedGroups = (
-				484010882E45980700966BC3 /* Keizoku SwiftUI */,
+				484010882E45980700966BC3 /* Motikeep */,
 			);
-			name = "Keizoku SwiftUI";
+			name = Motikeep;
 			packageProductDependencies = (
 				484010D42E45D7A500966BC3 /* FSCalendar */,
 				48DF6D6C2E49803A0060A913 /* FirebaseAuth */,
@@ -77,7 +77,7 @@
 				4888944E2E63037F00EB3EBE /* FirebaseFirestore */,
 			);
 			productName = "Keizoku SwiftUI";
-			productReference = 488894312E62FB7400EB3EBE /* Keizoku SwiftUI.app */;
+			productReference = 488894312E62FB7400EB3EBE /* Motikeep.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -95,7 +95,7 @@
 					};
 				};
 			};
-			buildConfigurationList = 484010812E45980700966BC3 /* Build configuration list for PBXProject "Keizoku SwiftUI" */;
+			buildConfigurationList = 484010812E45980700966BC3 /* Build configuration list for PBXProject "Motikeep" */;
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
@@ -113,7 +113,7 @@
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
-				484010852E45980700966BC3 /* Keizoku SwiftUI */,
+				484010852E45980700966BC3 /* Motikeep */,
 			);
 		};
 /* End PBXProject section */
@@ -278,7 +278,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = "app.tanigawa.ayaneru.Keizoku-SwiftUI";
+				PRODUCT_BUNDLE_IDENTIFIER = app.tanigawa.ayaneru.Motikeep;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
@@ -306,7 +306,7 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = "app.tanigawa.ayaneru.Keizoku-SwiftUI";
+				PRODUCT_BUNDLE_IDENTIFIER = app.tanigawa.ayaneru.Motikeep;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
@@ -317,7 +317,7 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
-		484010812E45980700966BC3 /* Build configuration list for PBXProject "Keizoku SwiftUI" */ = {
+		484010812E45980700966BC3 /* Build configuration list for PBXProject "Motikeep" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				4840108F2E45980800966BC3 /* Debug */,
@@ -326,7 +326,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
-		484010912E45980800966BC3 /* Build configuration list for PBXNativeTarget "Keizoku SwiftUI" */ = {
+		484010912E45980800966BC3 /* Build configuration list for PBXNativeTarget "Motikeep" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
 				484010922E45980800966BC3 /* Debug */,

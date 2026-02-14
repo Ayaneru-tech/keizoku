@@ -20,7 +20,7 @@ class AppDelegate: NSObject, UIApplicationDelegate {
 }
 
 @main
-struct Keizoku_SwiftUIApp: App {
+struct Motikeep: App {
     // AppDelegateを接続
     @UIApplicationDelegateAdaptor(AppDelegate.self) var delegate
     
