@@ -19,8 +19,10 @@ struct PlanView: View {
 
     @State private var newTitle: String = ""
     @State private var newDate: Date
+    @State private var newCategory: ItemCategory = .uncategorized
+    @State private var newIsAllDay = false
     @State private var newNotificationEnabled: Bool = true
-    @State private var newNotificationDate: Date
+    @State private var newNotificationTimings = [NotificationTimingOption()]
 
     // ✅ 選択した日の Plan だけ
     var filteredTodos: [Item] {
@@ -34,7 +36,6 @@ struct PlanView: View {
     init(selectedDate: Date) {
         _selectedDate = State(initialValue: selectedDate)
         _newDate = State(initialValue: selectedDate)
-        _newNotificationDate = State(initialValue: selectedDate)
     }
 
     var body: some View {
@@ -47,38 +48,65 @@ struct PlanView: View {
                 HStack {
                     Image(systemName: "calendar")
                         .foregroundColor(.button)
-                    Text("予定日時")
+                    Text(newIsAllDay ? "予定日" : "予定日時")
                     Spacer()
-                    DatePicker("", selection: $newDate)
+                    DatePicker(
+                        "",
+                        selection: $newDate,
+                        displayedComponents: newIsAllDay ? [.date] : [.date, .hourAndMinute]
+                    )
                         .labelsHidden()
                 }
                 .padding(.horizontal)
 
-                Toggle(isOn: $newNotificationEnabled) {
-                    Label {
-                        Text("通知")
-                            .foregroundColor(.primary)
-                    } icon: {
-                        Image(systemName: "bell")
-                            .foregroundColor(Color(red: 1.0, green: 160/255, blue: 50/255))
+                HStack {
+                    Image(systemName: "sun.max")
+                        .foregroundColor(.button)
+                    Text("終日")
+                    Spacer()
+                    Toggle("終日", isOn: $newIsAllDay)
+                        .labelsHidden()
+                }
+                    .padding(.horizontal)
+                    .onChange(of: newIsAllDay) { _, isAllDay in
+                        if isAllDay {
+                            newNotificationEnabled = false
+                        }
                     }
+
+                HStack {
+                    Image(systemName: "tag")
+                        .foregroundStyle(Color.button)
+                    Text("カテゴリー")
+                    Spacer()
+                    Picker("", selection: $newCategory) {
+                        ForEach(ItemCategory.allCases) { category in
+                            Text(category.title).tag(category)
+                        }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .tint(.primary)
                 }
                 .padding(.horizontal)
-                .onChange(of: newNotificationEnabled) { enabled in
-                    if enabled {
-                        newNotificationDate = newDate
+
+                if !newIsAllDay {
+                    Toggle(isOn: $newNotificationEnabled) {
+                        Label {
+                            Text("通知")
+                                .foregroundColor(.primary)
+                        } icon: {
+                            Image(systemName: "bell")
+                                .foregroundColor(Color(red: 1.0, green: 160/255, blue: 50/255))
+                        }
                     }
+                    .padding(.horizontal)
                 }
 
-                if newNotificationEnabled {
-                    HStack {
-                        Image(systemName: "clock")
-                            .foregroundColor(.button)
-                        Text("通知日時")
-                        Spacer()
-                        DatePicker("", selection: $newNotificationDate)
-                            .labelsHidden()
-                    }
+                if !newIsAllDay && newNotificationEnabled {
+                    NotificationTimingPicker(
+                        timings: $newNotificationTimings
+                    )
                     .padding(.horizontal)
                 }
 
@@ -94,24 +122,38 @@ struct PlanView: View {
             Divider()
 
             List {
-                ForEach(filteredTodos) { plan in
-                    VStack(alignment: .leading, spacing: 6) {
-                        HStack {
-                            Text(plan.title)
-                            Spacer()
-                            if plan.notificationEnabled {
-                                Image(systemName: "bell.fill")
-                                    .font(.caption)
-                                    .foregroundColor(Color(red: 1.0, green: 160/255, blue: 50/255))
+                Section {
+                    ForEach(filteredTodos) { plan in
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack {
+                                Text(plan.title)
+                                Spacer()
+                                if plan.notificationEnabled {
+                                    Image(systemName: "bell.fill")
+                                        .font(.caption)
+                                        .foregroundColor(Color(red: 1.0, green: 160/255, blue: 50/255))
+                                }
                             }
-                        }
 
-                        Text(formatDate(plan.date))
-                            .font(.subheadline)
-                            .foregroundColor(.gray)
+                            if plan.isAllDay {
+                                Label("終日", systemImage: "sun.max")
+                                    .font(.subheadline)
+                                    .foregroundColor(.gray)
+                            } else {
+                                Label(formatTime(plan.date), systemImage: "clock")
+                                    .font(.subheadline)
+                                    .foregroundColor(.gray)
+                            }
+
+                            categoryLabel(plan.category)
+                        }
                     }
+                    .onDelete(perform: deletePlan)
+                } header: {
+                    Label(formatDateForDisplay(selectedDate), systemImage: "calendar")
+                        .font(.headline)
+                        .foregroundStyle(.primary)
                 }
-                .onDelete(perform: deletePlan)
             }
         }
         .navigationTitle("予定")
@@ -127,36 +169,69 @@ struct PlanView: View {
         let trimmed = newTitle.trimmingCharacters(in: .whitespaces)
         guard !trimmed.isEmpty else { return }
 
+        let planDate = newIsAllDay
+            ? Calendar.current.startOfDay(for: newDate)
+            : newDate
+        let notificationDates = !newIsAllDay && newNotificationEnabled
+            ? newNotificationTimings.map { $0.notificationDate(before: newDate) }
+            : []
+
         let newItem = Item(
             title: trimmed,
-            date: newDate,
-            notificationEnabled: newNotificationEnabled,
-            notificationDate: newNotificationEnabled ? newNotificationDate : nil,
-            tag: .plan
+            date: planDate,
+            notificationEnabled: !newIsAllDay && newNotificationEnabled,
+            notificationDate: notificationDates.first,
+            notificationDates: notificationDates,
+            isAllDay: newIsAllDay,
+            tag: .plan,
+            category: newCategory
         )
 
         modelContext.insert(newItem)
         try? modelContext.save()
 
-        if newNotificationEnabled {
+        if !newIsAllDay && newNotificationEnabled {
             NotificationManager.shared.scheduleNotification(for: newItem)
         }
 
         newTitle = ""
         newDate = selectedDate
-        newNotificationDate = selectedDate
+        newCategory = .uncategorized
+        newIsAllDay = false
+        newNotificationEnabled = true
+        newNotificationTimings = [NotificationTimingOption()]
     }
 
     func deletePlan(at offsets: IndexSet) {
         for index in offsets {
+            NotificationManager.shared.cancelNotification(for: filteredTodos[index])
             modelContext.delete(filteredTodos[index])
         }
         try? modelContext.save()
     }
 
-    func formatDate(_ date: Date) -> String {
+    /// 日付と曜日を日本語表記にして、予定一覧の対象日を明確にする
+    func formatDateForDisplay(_ date: Date) -> String {
         let formatter = DateFormatter()
-        formatter.dateFormat = "yyyy/MM/dd HH:mm"
+        formatter.locale = Locale(identifier: "ja_JP")
+        formatter.dateFormat = "yyyy年M月d日（EEE）"
         return formatter.string(from: date)
+    }
+
+    /// 予定の日時から時刻だけを取り出し、日付見出し内の一覧で読みやすくする
+    func formatTime(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "ja_JP")
+        formatter.dateFormat = "HH:mm"
+        return formatter.string(from: date)
+    }
+
+    func categoryLabel(_ category: ItemCategory) -> some View {
+        Text(category.title)
+            .font(.caption2)
+            .foregroundStyle(category.color)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(category.color.opacity(0.15), in: Capsule())
     }
 }

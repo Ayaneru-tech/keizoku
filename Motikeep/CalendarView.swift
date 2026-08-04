@@ -10,9 +10,12 @@ import FSCalendar
 
 
 struct CalendarView: UIViewRepresentable {
-    
+
     // 日付選択時のコールバック
     var onDateSelected: ((Date) -> Void)?
+
+    // 予定が登録されている日付（時刻は比較対象にしない）
+    var planDates: Set<Date>
     
     func makeUIView(context: Context) -> FSCalendar {
         let fsCalendar = FSCalendar()
@@ -37,6 +40,9 @@ struct CalendarView: UIViewRepresentable {
         fsCalendar.appearance.titleFont = UIFont.systemFont(ofSize: 16, weight: .bold)
         fsCalendar.appearance.todayColor = .clear
         fsCalendar.appearance.titleTodayColor = .orange
+
+        // 予定がある日を示す印
+        fsCalendar.appearance.eventDefaultColor = .systemOrange
         
         // 選択時の見た目
         fsCalendar.appearance.selectionColor = UIColor.button.withAlphaComponent(0.4)
@@ -46,6 +52,7 @@ struct CalendarView: UIViewRepresentable {
         
         // ✅ デリゲートを設定
         fsCalendar.delegate = context.coordinator
+        fsCalendar.dataSource = context.coordinator
         
         // 今日を初期選択
         fsCalendar.select(Date())
@@ -56,24 +63,28 @@ struct CalendarView: UIViewRepresentable {
     func updateUIView(_ uiView: FSCalendar, context: Context) {
         // コールバックを最新に更新
         context.coordinator.onDateSelected = onDateSelected
+        context.coordinator.updatePlanDates(planDates)
+        uiView.reloadData()
     }
     
     // ✅ Coordinator を作成（delegateの処理を書く場所）
     func makeCoordinator() -> Coordinator {
-        return Coordinator(onDateSelected: onDateSelected)
+        return Coordinator(onDateSelected: onDateSelected, planDates: planDates)
     }
     
-    class Coordinator: NSObject, FSCalendarDelegate, FSCalendarDelegateAppearance {
+    class Coordinator: NSObject, FSCalendarDelegate, FSCalendarDelegateAppearance, FSCalendarDataSource {
         
         private var firstDayOfMonth: Date?
         private var lastDayOfMonth: Date?
         var onDateSelected: ((Date) -> Void)?
+        private var planDates: Set<Date>
         
         /// 日本の祝日リスト（年ごとに更新が必要）
         private var holidays: Set<String> = []
         
-        init(onDateSelected: ((Date) -> Void)?) {
+        init(onDateSelected: ((Date) -> Void)?, planDates: Set<Date>) {
             self.onDateSelected = onDateSelected
+            self.planDates = Self.normalizedDates(planDates)
             super.init()
             
             // 初期値は今月にしておく
@@ -88,10 +99,33 @@ struct CalendarView: UIViewRepresentable {
             // 祝日を設定
             setupHolidays()
         }
+
+        func updatePlanDates(_ dates: Set<Date>) {
+            planDates = Self.normalizedDates(dates)
+        }
+
+        private static func normalizedDates(_ dates: Set<Date>) -> Set<Date> {
+            Set(dates.map { Calendar.current.startOfDay(for: $0) })
+        }
         
-        /// 日本の祝日を設定（2024-2026年）
+        /// 日本の祝日を設定（2021-2029年）
         private func setupHolidays() {
             holidays = [
+                // 2021年
+                "2021-01-01", "2021-01-11", "2021-02-11", "2021-02-23", "2021-03-20",
+                "2021-04-29", "2021-05-03", "2021-05-04", "2021-05-05", "2021-07-22",
+                "2021-07-23", "2021-08-08", "2021-08-09", "2021-09-20", "2021-09-23",
+                "2021-11-03", "2021-11-23",
+                // 2022年
+                "2022-01-01", "2022-01-10", "2022-02-11", "2022-02-23", "2022-03-21",
+                "2022-04-29", "2022-05-03", "2022-05-04", "2022-05-05", "2022-07-18",
+                "2022-08-11", "2022-09-19", "2022-09-23", "2022-10-10", "2022-11-03",
+                "2022-11-23",
+                // 2023年
+                "2023-01-01", "2023-01-02", "2023-01-09", "2023-02-11", "2023-02-23",
+                "2023-03-21", "2023-04-29", "2023-05-03", "2023-05-04", "2023-05-05",
+                "2023-07-17", "2023-08-11", "2023-09-18", "2023-09-23", "2023-10-09",
+                "2023-11-03", "2023-11-23",
                 // 2024年
                 "2024-01-01", "2024-01-08", "2024-02-11", "2024-02-12", "2024-02-23",
                 "2024-03-20", "2024-04-29", "2024-05-03", "2024-05-04", "2024-05-05",
@@ -107,7 +141,22 @@ struct CalendarView: UIViewRepresentable {
                 "2026-01-01", "2026-01-12", "2026-02-11", "2026-02-23", "2026-03-20",
                 "2026-04-29", "2026-05-03", "2026-05-04", "2026-05-05", "2026-05-06",
                 "2026-07-20", "2026-08-11", "2026-09-21", "2026-09-22", "2026-09-23",
-                "2026-10-12", "2026-11-03", "2026-11-23"
+                "2026-10-12", "2026-11-03", "2026-11-23",
+                // 2027年
+                "2027-01-01", "2027-01-11", "2027-02-11", "2027-02-23", "2027-03-21",
+                "2027-03-22", "2027-04-29", "2027-05-03", "2027-05-04", "2027-05-05",
+                "2027-07-19", "2027-08-11", "2027-09-20", "2027-09-23", "2027-10-11",
+                "2027-11-03", "2027-11-23",
+                // 2028年
+                "2028-01-01", "2028-01-10", "2028-02-11", "2028-02-23", "2028-03-20",
+                "2028-04-29", "2028-05-03", "2028-05-04", "2028-05-05", "2028-07-17",
+                "2028-08-11", "2028-09-18", "2028-09-22", "2028-10-09", "2028-11-03",
+                "2028-11-23",
+                // 2029年
+                "2029-01-01", "2029-01-08", "2029-02-11", "2029-02-12", "2029-02-23",
+                "2029-03-20", "2029-04-29", "2029-04-30", "2029-05-03", "2029-05-04",
+                "2029-05-05", "2029-07-16", "2029-08-11", "2029-09-17", "2029-09-23",
+                "2029-09-24", "2029-10-08", "2029-11-03", "2029-11-23"
             ]
         }
         
@@ -182,6 +231,11 @@ struct CalendarView: UIViewRepresentable {
         func calendar(_ calendar: FSCalendar, didSelect date: Date, at monthPosition: FSCalendarMonthPosition) {
             onDateSelected?(date)
         }
+
+        // 予定がある日だけ、日付の下にイベント印を一つ表示する
+        func calendar(_ calendar: FSCalendar, numberOfEventsFor date: Date) -> Int {
+            planDates.contains(Calendar.current.startOfDay(for: date)) ? 1 : 0
+        }
     }
     
     class NotificationRequestManager: NSObject {
@@ -223,18 +277,18 @@ struct CalendarView: UIViewRepresentable {
 // CalendarViewをラップして再描画を防ぐ
 struct CalendarWrapper: View, Equatable {
     var onDateSelected: ((Date) -> Void)?
+    var planDates: Set<Date>
     
     static func == (lhs: CalendarWrapper, rhs: CalendarWrapper) -> Bool {
-        // 常にtrueを返して再描画を防ぐ
-        return true
+        lhs.planDates == rhs.planDates
     }
     
     var body: some View {
-        CalendarView(onDateSelected: onDateSelected)
+        CalendarView(onDateSelected: onDateSelected, planDates: planDates)
     }
 }
 
 #Preview {
-    CalendarWrapper(onDateSelected: nil)
+    CalendarWrapper(onDateSelected: nil, planDates: [])
         .frame(height: 400)
 }

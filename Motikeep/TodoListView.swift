@@ -5,8 +5,9 @@ import UserNotifications
 struct TodoListView: View {
     @State private var newTitle: String = ""
     @State private var newDate: Date = Date()
+    @State private var newCategory: ItemCategory = .uncategorized
     @State private var newNotificationEnabled: Bool = true
-    @State private var newNotificationDate: Date = Date()
+    @State private var newNotificationTimings = [NotificationTimingOption()]
     
     @Environment(\.modelContext) private var modelContext
     
@@ -15,7 +16,7 @@ struct TodoListView: View {
     private var items: [Item]
     
     private var todos: [Item]{
-        items.filter{ $0.tag == .todo}
+        items.filter { $0.tag == .todo && !$0.isCompleted }
     }
     
     var body: some View {
@@ -40,6 +41,22 @@ struct TodoListView: View {
                         }
                     )
                     .padding(.horizontal)
+
+                    HStack {
+                        Image(systemName: "tag")
+                            .foregroundStyle(Color.button)
+                        Text("カテゴリー")
+                        Spacer()
+                        Picker("", selection: $newCategory) {
+                            ForEach(ItemCategory.allCases) { category in
+                                Text(category.title).tag(category)
+                            }
+                        }
+                        .labelsHidden()
+                        .pickerStyle(.menu)
+                        .tint(.primary)
+                    }
+                    .padding(.horizontal)
                     
                     Toggle(
                         isOn: $newNotificationEnabled,
@@ -55,16 +72,8 @@ struct TodoListView: View {
                     .padding(.horizontal)
                     
                     if newNotificationEnabled {
-                        DatePicker(
-                            selection: $newNotificationDate,
-                            label: {
-                                Label {
-                                    Text("通知日時")
-                                } icon: {
-                                    Image(systemName: "clock")
-                                        .foregroundColor(.button)
-                                }
-                            }
+                        NotificationTimingPicker(
+                            timings: $newNotificationTimings
                         )
                         .padding(.horizontal)
                     }
@@ -83,19 +92,20 @@ struct TodoListView: View {
                         ForEach(todos) { item in
                             HStack {
                                 Button {
-                                    item.isCompleted.toggle()
+                                    complete(item)
                                 } label: {
-                                    Image(systemName: item.isCompleted ? "checkmark.circle.fill" : "circle")
-                                        .foregroundColor(item.isCompleted ? .button : .secondary)
+                                    Image(systemName: "circle")
+                                        .foregroundColor(.secondary)
                                 }
                                 
                                 VStack(alignment: .leading) {
                                     Text(item.title)
-                                        .strikethrough(item.isCompleted)
                                     
                                     Text(formatDate(item.date))
                                         .font(.caption)
                                         .foregroundColor(.gray)
+
+                                    categoryLabel(item.category)
                                 }
                             }
                         }
@@ -103,6 +113,18 @@ struct TodoListView: View {
                     }
                 }
                 .navigationTitle("Todoリスト")
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        NavigationLink {
+                            TodoHistoryView()
+                        } label: {
+                            Label("履歴", systemImage: "clock.arrow.circlepath")
+                        }
+                    }
+                }
+                .onAppear {
+                    NotificationManager.shared.requestPermission()
+                }
             }
         }
         
@@ -110,27 +132,46 @@ struct TodoListView: View {
         
         func addTodo() {
             guard !newTitle.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+
+            let notificationDates = newNotificationEnabled
+                ? newNotificationTimings.map { $0.notificationDate(before: newDate) }
+                : []
             
             let item = Item(
                 title: newTitle,
                 date: newDate,
                 notificationEnabled: newNotificationEnabled,
-                notificationDate: newNotificationEnabled ? newNotificationDate : nil,
-                tag: .todo
+                notificationDate: notificationDates.first,
+                notificationDates: notificationDates,
+                tag: .todo,
+                category: newCategory
             )
             
             modelContext.insert(item)
             try? modelContext.save()
+
+            if newNotificationEnabled {
+                NotificationManager.shared.scheduleNotification(for: item)
+            }
             
             newTitle = ""
             newDate = Date()
-            newNotificationDate = Date()
+            newCategory = .uncategorized
+            newNotificationTimings = [NotificationTimingOption()]
         }
         
         func deleteTodo(at offsets: IndexSet) {
             for index in offsets {
+                NotificationManager.shared.cancelNotification(for: todos[index])
                 modelContext.delete(todos[index])
             }
+            try? modelContext.save()
+        }
+
+        func complete(_ item: Item) {
+            item.isCompleted = true
+            item.completedAt = Date()
+            NotificationManager.shared.cancelNotification(for: item)
             try? modelContext.save()
         }
         
@@ -139,7 +180,132 @@ struct TodoListView: View {
             f.dateFormat = "yyyy/MM/dd HH:mm"
             return f.string(from: date)
         }
+
+        func categoryLabel(_ category: ItemCategory) -> some View {
+            Text(category.title)
+                .font(.caption2)
+                .foregroundStyle(category.color)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 2)
+                .background(category.color.opacity(0.15), in: Capsule())
+        }
+}
+
+struct TodoHistoryView: View {
+    @Environment(\.modelContext) private var modelContext
+
+    @Query(sort: \Item.date)
+    private var items: [Item]
+
+    private var completedTodoSections: [TodoHistoryDateSection] {
+        let calendar = Calendar.autoupdatingCurrent
+        let completedTodos = items
+            .filter { $0.tag == .todo && $0.isCompleted }
+            .sorted { ($0.completedAt ?? $0.date) > ($1.completedAt ?? $1.date) }
+
+        return Dictionary(grouping: completedTodos) {
+            calendar.startOfDay(for: $0.completedAt ?? $0.date)
+        }
+        .map { TodoHistoryDateSection(date: $0.key, todos: $0.value) }
+        .sorted { $0.date > $1.date }
     }
+
+    private var hasCompletedTodos: Bool {
+        items
+            .contains { $0.tag == .todo && $0.isCompleted }
+    }
+
+    var body: some View {
+        List {
+            if !hasCompletedTodos {
+                ContentUnavailableView(
+                    "完了したTodoはありません",
+                    systemImage: "clock.arrow.circlepath",
+                    description: Text("Todoをチェックすると、ここに履歴として表示されます。")
+                )
+            } else {
+                ForEach(completedTodoSections) { section in
+                    Section {
+                        ForEach(section.todos) { item in
+                            HStack(spacing: 12) {
+                                Button {
+                                    reopen(item)
+                                } label: {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .foregroundColor(.button)
+                                }
+                                .accessibilityLabel("未完了に戻す")
+
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(item.title)
+                                        .strikethrough()
+
+                                    Text("完了: \(formatTime(item.completedAt ?? item.date))")
+                                        .font(.caption)
+                                        .foregroundColor(.secondary)
+
+                                    categoryLabel(item.category)
+                                }
+                            }
+                        }
+                        .onDelete { offsets in
+                            deleteHistory(in: section.todos, at: offsets)
+                        }
+                    } header: {
+                        Text(formatDate(section.date))
+                            .font(.title2.bold())
+                            .foregroundStyle(.primary)
+                            .textCase(nil)
+                    }
+                }
+            }
+        }
+        .navigationTitle("Todo履歴")
+    }
+
+    private func deleteHistory(in todos: [Item], at offsets: IndexSet) {
+        for index in offsets {
+            NotificationManager.shared.cancelNotification(for: todos[index])
+            modelContext.delete(todos[index])
+        }
+        try? modelContext.save()
+    }
+
+    private func reopen(_ item: Item) {
+        item.isCompleted = false
+        item.completedAt = nil
+        try? modelContext.save()
+    }
+
+    private func formatDate(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "ja_JP")
+        formatter.dateFormat = "yyyy年M月d日"
+        return formatter.string(from: date)
+    }
+
+    private func formatTime(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "HH:mm"
+        return formatter.string(from: date)
+    }
+
+    private func categoryLabel(_ category: ItemCategory) -> some View {
+        Text(category.title)
+            .font(.caption2)
+            .foregroundStyle(category.color)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(category.color.opacity(0.15), in: Capsule())
+    }
+}
+
+private struct TodoHistoryDateSection: Identifiable {
+    let date: Date
+    let todos: [Item]
+
+    var id: Date { date }
+}
     
     #Preview {
         TodoListView()

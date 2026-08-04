@@ -7,6 +7,7 @@
 import SwiftUI
 import FirebaseFirestore
 import FirebaseAuth
+import UserNotifications
 
 /// 報告理由の種類
 enum ReportReason: String, CaseIterable {
@@ -20,6 +21,18 @@ enum ReportReason: String, CaseIterable {
     var description: String {
         return self.rawValue
     }
+}
+
+/// 投稿報告シート用（.sheet(item:) で確実に内容を表示するため）
+struct ReportNayamiItem: Identifiable {
+    let nayamiID: String
+    var id: String { nayamiID }
+}
+
+/// 返信報告シート用
+struct ReportReplyItem: Identifiable {
+    let replyID: String
+    var id: String { replyID }
 }
 
 struct Mynayami: Identifiable {
@@ -63,19 +76,22 @@ struct Mynayami: Identifiable {
 struct NayamiReply: Identifiable {
     let id: String
     let text: String
+    let userId: String
     let createdAt: Date
     
     // Firestoreドキュメントから変換
     init(id: String, data: [String: Any]) {
         self.id = id
         self.text = data["text"] as? String ?? ""
+        self.userId = data["userId"] as? String ?? ""
         self.createdAt = (data["createdAt"] as? Timestamp)?.dateValue() ?? Date()
     }
     
     // 新規作成用
-    init(id: String, text: String, createdAt: Date) {
+    init(id: String, text: String, userId: String, createdAt: Date) {
         self.id = id
         self.text = text
+        self.userId = userId
         self.createdAt = createdAt
     }
 }
@@ -90,6 +106,9 @@ class NayamiViewModel: ObservableObject {
     private let db = Firestore.firestore()
     private var listener: ListenerRegistration?
     private var blockListener: ListenerRegistration?
+    private var replyListeners: [String: ListenerRegistration] = [:]
+    private var isReceivingInitialNayamiSnapshot = true
+    private var initialReplySnapshotIDs: Set<String> = []
     
     /// ログイン中かどうか
     var isLoggedIn: Bool {
@@ -109,10 +128,14 @@ class NayamiViewModel: ObservableObject {
     deinit {
         listener?.remove()
         blockListener?.remove()
+        replyListeners.values.forEach { $0.remove() }
     }
     
     /// Firestoreから悩み一覧をリアルタイム取得
     func fetchNayamiList() {
+        listener?.remove()
+        isReceivingInitialNayamiSnapshot = true
+
         listener = db.collection("nayami")
             .order(by: "createdAt", descending: true)
             .addSnapshotListener { [weak self] snapshot, error in
@@ -122,46 +145,113 @@ class NayamiViewModel: ObservableObject {
                     return
                 }
                 
-                guard let documents = snapshot?.documents else { return }
+                guard let self, let documents = snapshot?.documents else { return }
+
+                if !self.isReceivingInitialNayamiSnapshot {
+                    let newPosts = snapshot?.documentChanges
+                        .filter { $0.type == .added }
+                        .map { Mynayami(id: $0.document.documentID, data: $0.document.data()) }
+                        .filter { post in
+                            post.userId != self.currentUserId &&
+                            !self.blockedUserIds.contains(post.userId)
+                        } ?? []
+
+                    newPosts.forEach { post in
+                        self.notifyAboutNewNayami(post)
+                    }
+                }
+                self.isReceivingInitialNayamiSnapshot = false
                 
                 // ブロックしたユーザーの投稿を除外
                 let allNayami = documents.map { doc in
                     Mynayami(id: doc.documentID, data: doc.data())
                 }
                 
-                self?.nayamiList = allNayami.filter { nayami in
-                    !(self?.blockedUserIds.contains(nayami.userId) ?? false)
+                self.nayamiList = allNayami.filter { nayami in
+                    !self.blockedUserIds.contains(nayami.userId)
                 }
                 
-                // 各悩みの返信を取得
-                for (index, nayami) in (self?.nayamiList ?? []).enumerated() {
-                    self?.fetchReplies(for: nayami.id, at: index)
+                let visibleNayamiIDs = Set(self.nayamiList.map(\.id))
+                let removedNayamiIDs = self.replyListeners.keys.filter {
+                    !visibleNayamiIDs.contains($0)
+                }
+                removedNayamiIDs.forEach { nayamiID in
+                    self.replyListeners[nayamiID]?.remove()
+                    self.replyListeners[nayamiID] = nil
+                    self.initialReplySnapshotIDs.remove(nayamiID)
+                }
+
+                for nayami in self.nayamiList {
+                    self.observeReplies(for: nayami)
                 }
             }
     }
+
+    private func notifyAboutNewNayami(_ nayami: Mynayami) {
+        let content = UNMutableNotificationContent()
+        content.title = "悩み広場"
+        content.body = "新しい質問が投稿されました"
+        content.sound = .default
+
+        let request = UNNotificationRequest(
+            identifier: "nayami-\(nayami.id)",
+            content: content,
+            trigger: nil
+        )
+
+        UNUserNotificationCenter.current().add(request)
+    }
     
-    /// 指定した悩みの返信一覧を取得
-    private func fetchReplies(for nayamiID: String, at index: Int) {
-        db.collection("nayami").document(nayamiID).collection("replies")
+    private func observeReplies(for nayami: Mynayami) {
+        guard replyListeners[nayami.id] == nil else { return }
+
+        initialReplySnapshotIDs.insert(nayami.id)
+        replyListeners[nayami.id] = db.collection("nayami").document(nayami.id).collection("replies")
             .order(by: "createdAt", descending: false)
-            .getDocuments { [weak self] snapshot, error in
+            .addSnapshotListener { [weak self] snapshot, error in
                 if let error = error {
                     print("返信の取得に失敗: \(error.localizedDescription)")
                     return
                 }
                 
-                guard let documents = snapshot?.documents else { return }
+                guard let self, let documents = snapshot?.documents else { return }
                 
                 let replies = documents.map { doc in
                     NayamiReply(id: doc.documentID, data: doc.data())
                 }
-                
-                DispatchQueue.main.async {
-                    if index < (self?.nayamiList.count ?? 0) {
-                        self?.nayamiList[index].replies = replies
+
+                if !self.initialReplySnapshotIDs.contains(nayami.id),
+                   nayami.userId == self.currentUserId {
+                    let hasReplyFromAnotherUser = snapshot?.documentChanges
+                        .filter { $0.type == .added }
+                        .map { NayamiReply(id: $0.document.documentID, data: $0.document.data()) }
+                        .contains { $0.userId != self.currentUserId } ?? false
+
+                    if hasReplyFromAnotherUser {
+                        self.notifyAboutNewReply(to: nayami)
                     }
                 }
+                self.initialReplySnapshotIDs.remove(nayami.id)
+
+                if let index = self.nayamiList.firstIndex(where: { $0.id == nayami.id }) {
+                    self.nayamiList[index].replies = replies
+                }
             }
+    }
+
+    private func notifyAboutNewReply(to nayami: Mynayami) {
+        let content = UNMutableNotificationContent()
+        content.title = "悩み広場"
+        content.body = "返信がありました"
+        content.sound = .default
+
+        let request = UNNotificationRequest(
+            identifier: "nayami-reply-\(nayami.id)-\(UUID().uuidString)",
+            content: content,
+            trigger: nil
+        )
+
+        UNUserNotificationCenter.current().add(request)
     }
     
     /// 新しい悩みをFirestoreに追加
@@ -221,6 +311,11 @@ class NayamiViewModel: ObservableObject {
     
     /// 指定した悩みに返信を追加
     func addReply(_ replyText: String, to nayamiID: String) {
+        guard let userId = Auth.auth().currentUser?.uid else {
+            self.errorMessage = "ログインが必要です"
+            return
+        }
+
         // コンテンツフィルタリング
         let validation = ContentFilter.validateContent(replyText)
         if !validation.isValid {
@@ -230,6 +325,7 @@ class NayamiViewModel: ObservableObject {
         
         let data: [String: Any] = [
             "text": replyText,
+            "userId": userId,
             "createdAt": Timestamp(date: Date())
         ]
         
@@ -238,11 +334,6 @@ class NayamiViewModel: ObservableObject {
                 if let error = error {
                     print("返信の投稿に失敗: \(error.localizedDescription)")
                     self?.errorMessage = "返信に失敗しました"
-                } else {
-                    // 返信追加後にリストを更新
-                    if let index = self?.nayamiList.firstIndex(where: { $0.id == nayamiID }) {
-                        self?.fetchReplies(for: nayamiID, at: index)
-                    }
                 }
             }
     }
@@ -409,8 +500,8 @@ struct Nayami: View {
     @State private var showConfirmDeleteNayamiAlert = false
     @State private var showLoginRequiredAlert = false
     @State private var nayamiIDToDelete: String?
-    @State private var showReportSheet = false
-    @State private var reportTargetNayamiID: String?
+    /// 報告シート用（item が非 nil のときだけシート表示し、内容が確実に渡る）
+    @State private var reportTargetNayami: ReportNayamiItem?
     @State private var showReportSuccessAlert = false
     @State private var showBlockConfirmAlert = false
     @State private var blockTargetUserId: String?
@@ -490,8 +581,7 @@ struct Nayami: View {
                                             } else {
                                                 // 他人の投稿の場合は報告とブロック
                                                 Button {
-                                                    reportTargetNayamiID = nayami.id
-                                                    showReportSheet = true
+                                                    reportTargetNayami = ReportNayamiItem(nayamiID: nayami.id)
                                                 } label: {
                                                     Label("報告", systemImage: "exclamationmark.bubble")
                                                 }
@@ -569,17 +659,15 @@ struct Nayami: View {
                     }
                 }
             }
-            // 報告シート
-            .sheet(isPresented: $showReportSheet) {
-                if let nayamiID = reportTargetNayamiID {
-                    ReportContentView(
-                        contentType: "投稿",
-                        onReport: { reason, additionalInfo in
-                            viewModel.reportNayami(nayamiID: nayamiID, reason: reason, additionalInfo: additionalInfo)
-                            showReportSuccessAlert = true
-                        }
-                    )
-                }
+            // 報告シート（item 指定で対象 ID を確実に渡す）
+            .sheet(item: $reportTargetNayami, onDismiss: { reportTargetNayami = nil }) { item in
+                ReportContentView(
+                    contentType: "投稿",
+                    onReport: { reason, additionalInfo in
+                        viewModel.reportNayami(nayamiID: item.nayamiID, reason: reason, additionalInfo: additionalInfo)
+                        showReportSuccessAlert = true
+                    }
+                )
             }
             // 報告完了アラート
             .alert("報告を送信しました", isPresented: $showReportSuccessAlert) {
@@ -631,6 +719,10 @@ struct Nayami: View {
             } message: {
                 Text(viewModel.blockErrorMessage ?? "")
             }
+            .onAppear {
+                UNUserNotificationCenter.current()
+                    .requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
+            }
         }
     }
 }
@@ -680,8 +772,7 @@ struct NayamiDetailView: View {
     @State private var replyText: String = ""
     @State private var showConfirmReplyAlert = false
     @State private var showConfirmDeleteAlert = false
-    @State private var showReportReplySheet = false
-    @State private var reportTargetReplyID: String?
+    @State private var reportTargetReply: ReportReplyItem?
     @State private var showReportSuccessAlert = false
     @Environment(\.presentationMode) var presentationMode
     
@@ -757,8 +848,7 @@ struct NayamiDetailView: View {
                                 
                                 // 返信の報告ボタン
                                 Button(action: {
-                                    reportTargetReplyID = reply.id
-                                    showReportReplySheet = true
+                                    reportTargetReply = ReportReplyItem(replyID: reply.id)
                                 }) {
                                     Image(systemName: "exclamationmark.bubble")
                                         .font(.caption)
@@ -813,17 +903,15 @@ struct NayamiDetailView: View {
         } message: {
             Text("削除すると返信も全て削除されます")
         }
-        // 返信報告シート
-        .sheet(isPresented: $showReportReplySheet) {
-            if let replyID = reportTargetReplyID {
-                ReportContentView(
-                    contentType: "返信",
-                    onReport: { reason, additionalInfo in
-                        NayamiviewModel.reportReply(nayamiID: nayamiID, replyID: replyID, reason: reason, additionalInfo: additionalInfo)
-                        showReportSuccessAlert = true
-                    }
-                )
-            }
+        // 返信報告シート（item 指定で対象 ID を確実に渡す）
+        .sheet(item: $reportTargetReply, onDismiss: { reportTargetReply = nil }) { item in
+            ReportContentView(
+                contentType: "返信",
+                onReport: { reason, additionalInfo in
+                    NayamiviewModel.reportReply(nayamiID: nayamiID, replyID: item.replyID, reason: reason, additionalInfo: additionalInfo)
+                    showReportSuccessAlert = true
+                }
+            )
         }
         // 報告完了アラート
         .alert("報告を送信しました", isPresented: $showReportSuccessAlert) {

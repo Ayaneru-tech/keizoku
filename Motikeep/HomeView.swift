@@ -29,6 +29,16 @@ struct HomeView: View {
             calendar.isDate(todo.date, inSameDayAs: selectedDate)
         }
     }
+
+    // カレンダー上で予定印を表示する日付
+    var planDates: Set<Date> {
+        let calendar = Calendar.current
+        return Set(
+            items
+                .filter { $0.tag == .plan }
+                .map { calendar.startOfDay(for: $0.date) }
+        )
+    }
     
     var body: some View {
         NavigationStack {
@@ -57,7 +67,7 @@ struct HomeView: View {
                 
                 CalendarWrapper(onDateSelected: { date in
                     selectedDate = date
-                })
+                }, planDates: planDates)
                 .equatable()
                 .frame(height: 340)
                 
@@ -83,6 +93,15 @@ struct HomeView: View {
                     } else {
                         List(todosForSelectedDate) { todo in
                             HStack {
+                                if todo.tag == .todo {
+                                    Button {
+                                        toggleTodoCompletion(todo)
+                                    } label: {
+                                        Image(systemName: todo.isCompleted ? "checkmark.circle.fill" : "circle")
+                                            .foregroundColor(todo.isCompleted ? .button : .secondary)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
 
                                 VStack(alignment: .leading, spacing: 2) {
                                     HStack {
@@ -95,9 +114,24 @@ struct HomeView: View {
                                                 .foregroundColor(.button)
                                         }
                                     }
-                                    Text(formatTime(todo.date))
-                                        .font(.caption)
-                                        .foregroundColor(.gray)
+                                    if todo.tag == .plan && todo.isAllDay {
+                                        Label("終日", systemImage: "sun.max")
+                                            .font(.caption)
+                                            .foregroundColor(.gray)
+                                    } else {
+                                        Text(formatTime(todo.date))
+                                            .font(.caption)
+                                            .foregroundColor(.gray)
+                                    }
+
+                                    HStack(spacing: 4) {
+                                        Circle()
+                                            .fill(todo.category.color)
+                                            .frame(width: 8, height: 8)
+                                        Text(todo.category.title)
+                                            .font(.caption2)
+                                            .foregroundStyle(todo.category.color)
+                                    }
                                     
                                     // 通知日時を表示
                                     if todo.notificationEnabled,
@@ -111,6 +145,13 @@ struct HomeView: View {
                                         }
                                         .foregroundColor(.button)
                                     }
+                                }
+                            }
+                            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                                Button(role: .destructive) {
+                                    deleteItem(todo)
+                                } label: {
+                                    Label("削除", systemImage: "trash")
                                 }
                             }
                         }
@@ -133,6 +174,19 @@ struct HomeView: View {
     /// 目標をUserDefaultsに保存
     func saveMokuhyo() {
         UserDefaults.standard.set(mokuhyo, forKey: mokuhyoKey)
+    }
+
+    /// 選択日一覧から予定またはToDoを削除する
+    func deleteItem(_ item: Item) {
+        modelContext.delete(item)
+        try? modelContext.save()
+    }
+
+    /// 現在の完了状態に応じて、Todoの完了日時を設定または消去する
+    func toggleTodoCompletion(_ item: Item) {
+        item.isCompleted.toggle()
+        item.completedAt = item.isCompleted ? Date() : nil
+        try? modelContext.save()
     }
     
     /// 日付を「yyyy年M月d日」形式でフォーマット

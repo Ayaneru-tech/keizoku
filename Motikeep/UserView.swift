@@ -2,8 +2,12 @@ import SwiftUI
 import PhotosUI
 import FirebaseAuth
 import FirebaseFirestore
+import SwiftData
 
 struct UserView: View {
+    @Environment(\.modelContext) private var modelContext
+    @Query(sort: \UserProfile.updatedAt, order: .reverse) private var profiles: [UserProfile]
+
     @State private var selectedImage: Image? = nil
     @State private var selectedItem: PhotosPickerItem?
     @State private var showLogoutAlert = false
@@ -180,6 +184,7 @@ struct UserView: View {
             .navigationTitle("ユーザー")
             .onAppear {
                 checkLoginStatus()
+                loadSavedProfileImage()
             }
             .onChange(of: selectedItem) { _ in
                 loadImage()
@@ -269,18 +274,42 @@ struct UserView: View {
         }
     }
     
-    /// 画像を読み込み
+    /// 保存済みプロフィール画像を SwiftData から読み込み
+    func loadSavedProfileImage() {
+        guard let data = profiles.first?.profileImageData,
+              let uiImage = UIImage(data: data) else { return }
+        selectedImage = Image(uiImage: uiImage)
+    }
+
+    /// 画像を読み込み（PhotosPicker 選択時）し、SwiftData に保存
     func loadImage() {
         guard let item = selectedItem else { return }
         item.loadTransferable(type: Data.self) { result in
             switch result {
             case .success(let data):
-                if let data = data, let uiImage = UIImage(data: data) {
+                guard let data = data, let uiImage = UIImage(data: data) else { return }
+                DispatchQueue.main.async {
                     selectedImage = Image(uiImage: uiImage)
+                    saveProfileImageToSwiftData(data: data)
                 }
             case .failure(let error):
                 print("画像の読み込みに失敗しました: \(error.localizedDescription)")
             }
+        }
+    }
+
+    /// プロフィール画像を SwiftData に保存（端末1件のみ保持）
+    private func saveProfileImageToSwiftData(data: Data) {
+        if let existing = profiles.first {
+            existing.profileImageData = data
+            existing.updatedAt = Date()
+        } else {
+            modelContext.insert(UserProfile(profileImageData: data, updatedAt: Date()))
+        }
+        do {
+            try modelContext.save()
+        } catch {
+            print("プロフィール画像の保存に失敗しました: \(error.localizedDescription)")
         }
     }
     

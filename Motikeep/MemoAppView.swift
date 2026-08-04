@@ -65,7 +65,9 @@ struct MemoView: View {
                 .navigationTitle("Wordbox")
                 .toolbar {
                     Button(action: addMemo) {
-                        Image(systemName: "plus.app.fill").font(.title2)
+                        Image(systemName: "plus.app.fill")
+                            .font(.title2)
+                            .foregroundStyle(.orange)
                     }
                 }
                 .overlay {
