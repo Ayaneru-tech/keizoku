@@ -94,6 +94,11 @@ struct NayamiReply: Identifiable {
         self.userId = userId
         self.createdAt = createdAt
     }
+
+    var isMyReply: Bool {
+        guard let currentUserId = Auth.auth().currentUser?.uid else { return false }
+        return userId == currentUserId
+    }
 }
 
 /// 悩み投稿のViewModel - Firestoreとの通信を管理
@@ -337,6 +342,26 @@ class NayamiViewModel: ObservableObject {
                 }
             }
     }
+
+    func deleteReply(nayamiID: String, reply: NayamiReply) {
+        guard let currentUserId = Auth.auth().currentUser?.uid else {
+            errorMessage = "ログインが必要です"
+            return
+        }
+
+        guard reply.userId == currentUserId else {
+            errorMessage = "自分の返信のみ削除できます"
+            return
+        }
+
+        db.collection("nayami").document(nayamiID).collection("replies").document(reply.id)
+            .delete { [weak self] error in
+                if let error {
+                    print("返信の削除に失敗: \(error.localizedDescription)")
+                    self?.errorMessage = "返信の削除に失敗しました"
+                }
+            }
+    }
     
     /// 悩み投稿を報告
     func reportNayami(nayamiID: String, reason: ReportReason, additionalInfo: String = "") {
@@ -539,10 +564,17 @@ struct Nayami: View {
                         NavigationLink(destination: NayamiDetailView(nayamiID: nayami.id, NayamiviewModel: viewModel)) {
                             HStack(alignment: .top, spacing: 12) {
                                 // プロフィールアイコン
-                                Text(nayami.userIconEmoji)
-                                    .font(.title2)
-                                    .frame(width: 40, height: 40)
-                                    .background(Color.gray.opacity(0.15), in: Circle())
+                                if nayami.userIconEmoji.isEmpty {
+                                    Image(systemName: "person.fill")
+                                        .foregroundStyle(.gray)
+                                        .frame(width: 40, height: 40)
+                                        .background(Color.gray.opacity(0.15), in: Circle())
+                                } else {
+                                    Text(nayami.userIconEmoji)
+                                        .font(.title2)
+                                        .frame(width: 40, height: 40)
+                                        .background(Color.gray.opacity(0.15), in: Circle())
+                                }
                                 
                                 // 投稿内容
                                 VStack(alignment: .leading, spacing: 4) {
@@ -769,6 +801,7 @@ struct NayamiDetailView: View {
     @State private var replyText: String = ""
     @State private var showConfirmReplyAlert = false
     @State private var showConfirmDeleteAlert = false
+    @State private var replyToDelete: NayamiReply?
     @State private var reportTargetReply: ReportReplyItem?
     @State private var showReportSuccessAlert = false
     @Environment(\.presentationMode) var presentationMode
@@ -843,13 +876,24 @@ struct NayamiDetailView: View {
                                 
                                 Spacer()
                                 
-                                // 返信の報告ボタン
-                                Button(action: {
-                                    reportTargetReply = ReportReplyItem(replyID: reply.id)
-                                }) {
-                                    Image(systemName: "exclamationmark.bubble")
-                                        .font(.caption)
-                                        .foregroundColor(.gray)
+                                if reply.isMyReply {
+                                    Button {
+                                        replyToDelete = reply
+                                    } label: {
+                                        Image(systemName: "trash")
+                                            .font(.caption)
+                                            .foregroundColor(.red)
+                                    }
+                                    .accessibilityLabel("返信を削除")
+                                } else {
+                                    Button {
+                                        reportTargetReply = ReportReplyItem(replyID: reply.id)
+                                    } label: {
+                                        Image(systemName: "exclamationmark.bubble")
+                                            .font(.caption)
+                                            .foregroundColor(.gray)
+                                    }
+                                    .accessibilityLabel("返信を報告")
                                 }
                             }
                         }
@@ -899,6 +943,24 @@ struct NayamiDetailView: View {
             }
         } message: {
             Text("削除すると返信も全て削除されます")
+        }
+        .alert("この返信を削除しますか？", isPresented: Binding(
+            get: { replyToDelete != nil },
+            set: { isPresented in
+                if !isPresented {
+                    replyToDelete = nil
+                }
+            }
+        )) {
+            Button("キャンセル", role: .cancel) {
+                replyToDelete = nil
+            }
+            Button("削除", role: .destructive) {
+                if let replyToDelete {
+                    NayamiviewModel.deleteReply(nayamiID: nayamiID, reply: replyToDelete)
+                }
+                replyToDelete = nil
+            }
         }
         // 返信報告シート（item 指定で対象 ID を確実に渡す）
         .sheet(item: $reportTargetReply, onDismiss: { reportTargetReply = nil }) { item in

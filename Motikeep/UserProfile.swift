@@ -9,8 +9,9 @@ import Foundation
 import SwiftData
 
 enum AnonymousProfileIcon {
-    static let defaultEmoji = "🙂"
-    static let choices = ["🙂", "😊", "🐶", "🐱", "🐰", "🐼", "🦊", "🐧", "🌷", "🍀", "🌙", "⭐️"]
+    static let noIcon = ""
+    static let defaultEmoji = noIcon
+    static let choices = [noIcon, "🙂", "😊", "🐶", "🐱", "🐰", "🐼", "🦊", "🐧", "❤️", "🥰", "🫧", "🐨", "🌷", "🍀", "🌙", "⭐️"]
 
     static func sanitized(_ emoji: String?) -> String {
         guard let emoji, choices.contains(emoji) else {

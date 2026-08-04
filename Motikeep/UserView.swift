@@ -26,10 +26,18 @@ struct UserView: View {
             VStack(spacing: 20) {
                 // 写真を受け付けず、個人を特定しうる画像を公開しない。
                 VStack(spacing: 12) {
-                    Text(selectedIcon)
-                        .font(.system(size: 64))
-                        .frame(width: 120, height: 120)
-                        .background(Color.gray.opacity(0.15), in: Circle())
+                    if selectedIcon.isEmpty {
+                        Image(systemName: "person.fill")
+                            .font(.system(size: 50))
+                            .foregroundStyle(.gray)
+                            .frame(width: 120, height: 120)
+                            .background(Color.gray.opacity(0.15), in: Circle())
+                    } else {
+                        Text(selectedIcon)
+                            .font(.system(size: 64))
+                            .frame(width: 120, height: 120)
+                            .background(Color.gray.opacity(0.15), in: Circle())
+                    }
 
                     if isLoggedIn {
                         Text("アイコンを選択")
@@ -41,8 +49,8 @@ struct UserView: View {
                                 Button {
                                     saveProfileIcon(icon)
                                 } label: {
-                                    Text(icon)
-                                        .font(.title2)
+                                    Text(icon.isEmpty ? "なし" : icon)
+                                        .font(icon.isEmpty ? .subheadline : .title2)
                                         .frame(width: 44, height: 44)
                                         .background(
                                             selectedIcon == icon ? Color.button.opacity(0.2) : Color.gray.opacity(0.1),
