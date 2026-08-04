@@ -8,6 +8,7 @@ struct UserView: View {
     @Query(sort: \UserProfile.updatedAt, order: .reverse) private var profiles: [UserProfile]
 
     @State private var selectedIcon = AnonymousProfileIcon.defaultEmoji
+    @State private var showIconPicker = false
     @State private var showLogoutAlert = false
     @State private var showLoginSheet = false
     @State private var showEditUsernameSheet = false
@@ -26,45 +27,29 @@ struct UserView: View {
             VStack(spacing: 20) {
                 // 写真を受け付けず、個人を特定しうる画像を公開しない。
                 VStack(spacing: 12) {
-                    if selectedIcon.isEmpty {
-                        Image(systemName: "person.fill")
-                            .font(.system(size: 50))
-                            .foregroundStyle(.gray)
-                            .frame(width: 120, height: 120)
-                            .background(Color.gray.opacity(0.15), in: Circle())
-                    } else {
-                        Text(selectedIcon)
-                            .font(.system(size: 64))
-                            .frame(width: 120, height: 120)
-                            .background(Color.gray.opacity(0.15), in: Circle())
+                    Button {
+                        showIconPicker = true
+                    } label: {
+                        if selectedIcon.isEmpty {
+                            Image(systemName: "person.fill")
+                                .font(.system(size: 50))
+                                .foregroundStyle(.gray)
+                                .frame(width: 120, height: 120)
+                                .background(Color.gray.opacity(0.15), in: Circle())
+                        } else {
+                            Text(selectedIcon)
+                                .font(.system(size: 64))
+                                .frame(width: 120, height: 120)
+                                .background(Color.gray.opacity(0.15), in: Circle())
+                        }
                     }
+                    .buttonStyle(.plain)
+                    .disabled(!isLoggedIn)
 
                     if isLoggedIn {
-                        Text("アイコンを選択")
+                        Text("アイコンをタップして変更")
                             .font(.subheadline)
                             .foregroundColor(.secondary)
-
-                        LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4), spacing: 10) {
-                            ForEach(AnonymousProfileIcon.choices, id: \.self) { icon in
-                                Button {
-                                    saveProfileIcon(icon)
-                                } label: {
-                                    Text(icon.isEmpty ? "なし" : icon)
-                                        .font(icon.isEmpty ? .subheadline : .title2)
-                                        .frame(width: 44, height: 44)
-                                        .background(
-                                            selectedIcon == icon ? Color.button.opacity(0.2) : Color.gray.opacity(0.1),
-                                            in: Circle()
-                                        )
-                                        .overlay {
-                                            Circle()
-                                                .stroke(selectedIcon == icon ? Color.button : .clear, lineWidth: 2)
-                                        }
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                        .frame(maxWidth: 240)
                     }
                 }
                 
@@ -208,6 +193,42 @@ struct UserView: View {
             // ブロックリスト表示シート
             .sheet(isPresented: $showBlockedUsersSheet) {
                 BlockedUsersView()
+            }
+            .sheet(isPresented: $showIconPicker) {
+                NavigationStack {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4), spacing: 16) {
+                        ForEach(AnonymousProfileIcon.choices, id: \.self) { icon in
+                            Button {
+                                saveProfileIcon(icon)
+                                showIconPicker = false
+                            } label: {
+                                Text(icon.isEmpty ? "なし" : icon)
+                                    .font(icon.isEmpty ? .subheadline : .title)
+                                    .frame(width: 56, height: 56)
+                                    .background(
+                                        selectedIcon == icon ? Color.button.opacity(0.2) : Color.gray.opacity(0.1),
+                                        in: Circle()
+                                    )
+                                    .overlay {
+                                        Circle()
+                                            .stroke(selectedIcon == icon ? Color.button : .clear, lineWidth: 2)
+                                    }
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding()
+                    .navigationTitle("アイコンを選択")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("閉じる") {
+                                showIconPicker = false
+                            }
+                        }
+                    }
+                }
+                .presentationDetents([.medium])
             }
             // アカウント削除確認アラート（1回目）
             .alert("アカウント削除の確認", isPresented: $showDeleteAccountAlert) {

@@ -67,7 +67,7 @@ struct MemoView: View {
                     Button(action: addMemo) {
                         Image(systemName: "plus.app.fill")
                             .font(.title2)
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(.button)
                     }
                 }
                 .overlay {

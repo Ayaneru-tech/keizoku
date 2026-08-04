@@ -628,7 +628,10 @@ struct Nayami: View {
                                             } label: {
                                                 Image(systemName: "ellipsis")
                                                     .foregroundColor(.gray)
+                                                    .frame(width: 44, height: 44)
+                                                    .contentShape(Rectangle())
                                         }
+                                        .accessibilityLabel("投稿メニュー")
                                         
                                         Text(formatRelativeTime(nayami.createdAt))
                                             .font(.caption)
