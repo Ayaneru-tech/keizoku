@@ -8,6 +8,18 @@
 import Foundation
 import SwiftData
 
+enum AnonymousProfileIcon {
+    static let defaultEmoji = "🙂"
+    static let choices = ["🙂", "😊", "🐶", "🐱", "🐰", "🐼", "🦊", "🐧", "🌷", "🍀", "🌙", "⭐️"]
+
+    static func sanitized(_ emoji: String?) -> String {
+        guard let emoji, choices.contains(emoji) else {
+            return defaultEmoji
+        }
+        return emoji
+    }
+}
+
 @Model
 final class UserProfile {
     var profileImageData: Data?

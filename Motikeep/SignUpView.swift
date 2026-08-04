@@ -252,6 +252,7 @@ struct SignUpView: View {
         let userData: [String: Any] = [
             "username": username,
             "email": email,
+            "userIconEmoji": AnonymousProfileIcon.defaultEmoji,
             "createdAt": Timestamp(date: Date())
         ]
         

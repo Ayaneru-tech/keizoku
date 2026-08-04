@@ -1,5 +1,4 @@
 import SwiftUI
-import PhotosUI
 import FirebaseAuth
 import FirebaseFirestore
 import SwiftData
@@ -8,8 +7,7 @@ struct UserView: View {
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \UserProfile.updatedAt, order: .reverse) private var profiles: [UserProfile]
 
-    @State private var selectedImage: Image? = nil
-    @State private var selectedItem: PhotosPickerItem?
+    @State private var selectedIcon = AnonymousProfileIcon.defaultEmoji
     @State private var showLogoutAlert = false
     @State private var showLoginSheet = false
     @State private var showEditUsernameSheet = false
@@ -26,44 +24,40 @@ struct UserView: View {
     var body: some View {
         NavigationView {
             VStack(spacing: 20) {
-                // プロフィール画像
-                if let displayImage = selectedImage {
-                    displayImage
-                        .resizable()
-                        .scaledToFill()
+                // 写真を受け付けず、個人を特定しうる画像を公開しない。
+                VStack(spacing: 12) {
+                    Text(selectedIcon)
+                        .font(.system(size: 64))
                         .frame(width: 120, height: 120)
-                        .clipShape(Circle())
-                        .overlay {
-                            PhotosPicker(selection: $selectedItem,
-                                         matching: .images,
-                                         photoLibrary: .shared()) {
-                                Image(systemName: "pencil.circle.fill")
-                                    .symbolRenderingMode(.multicolor)
-                                    .font(.system(size: 30))
-                                    .foregroundColor(.accentColor)
+                        .background(Color.gray.opacity(0.15), in: Circle())
+
+                    if isLoggedIn {
+                        Text("アイコンを選択")
+                            .font(.subheadline)
+                            .foregroundColor(.secondary)
+
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 4), spacing: 10) {
+                            ForEach(AnonymousProfileIcon.choices, id: \.self) { icon in
+                                Button {
+                                    saveProfileIcon(icon)
+                                } label: {
+                                    Text(icon)
+                                        .font(.title2)
+                                        .frame(width: 44, height: 44)
+                                        .background(
+                                            selectedIcon == icon ? Color.button.opacity(0.2) : Color.gray.opacity(0.1),
+                                            in: Circle()
+                                        )
+                                        .overlay {
+                                            Circle()
+                                                .stroke(selectedIcon == icon ? Color.button : .clear, lineWidth: 2)
+                                        }
+                                }
+                                .buttonStyle(.plain)
                             }
-                            .buttonStyle(.borderless)
                         }
-                } else {
-                    Circle()
-                        .fill(Color.gray.opacity(0.3))
-                        .frame(width: 120, height: 120)
-                        .overlay {
-                            Image(systemName: "person.fill")
-                                .font(.system(size: 50))
-                                .foregroundColor(.gray)
-                        }
-                        .overlay {
-                            PhotosPicker(selection: $selectedItem,
-                                         matching: .images,
-                                         photoLibrary: .shared()) {
-                                Image(systemName: "pencil.circle.fill")
-                                    .symbolRenderingMode(.multicolor)
-                                    .font(.system(size: 30))
-                                    .foregroundColor(.accentColor)
-                            }
-                            .buttonStyle(.borderless)
-                        }
+                        .frame(maxWidth: 240)
+                    }
                 }
                 
                 // ユーザー情報
@@ -184,10 +178,7 @@ struct UserView: View {
             .navigationTitle("ユーザー")
             .onAppear {
                 checkLoginStatus()
-                loadSavedProfileImage()
-            }
-            .onChange(of: selectedItem) { _ in
-                loadImage()
+                removeLegacyProfileImages()
             }
             // ログアウト確認アラート
             .alert("ログアウトしますか？", isPresented: $showLogoutAlert) {
@@ -249,15 +240,19 @@ struct UserView: View {
             let db = Firestore.firestore()
             db.collection("users").document(user.uid).getDocument { document, error in
                 if let document = document, document.exists {
-                    username = document.data()?["username"] as? String ?? "ユーザー"
+                    let data = document.data()
+                    username = data?["username"] as? String ?? "ユーザー"
+                    selectedIcon = AnonymousProfileIcon.sanitized(data?["userIconEmoji"] as? String)
                 } else {
                     username = "ユーザー"
+                    selectedIcon = AnonymousProfileIcon.defaultEmoji
                 }
             }
         } else {
             isLoggedIn = false
             userEmail = ""
             username = ""
+            selectedIcon = AnonymousProfileIcon.defaultEmoji
         }
     }
     
@@ -268,48 +263,45 @@ struct UserView: View {
             isLoggedIn = false
             userEmail = ""
             username = ""
+            selectedIcon = AnonymousProfileIcon.defaultEmoji
             print("ログアウト成功")
         } catch {
             print("ログアウト失敗: \(error.localizedDescription)")
         }
     }
     
-    /// 保存済みプロフィール画像を SwiftData から読み込み
-    func loadSavedProfileImage() {
-        guard let data = profiles.first?.profileImageData,
-              let uiImage = UIImage(data: data) else { return }
-        selectedImage = Image(uiImage: uiImage)
-    }
+    /// 固定候補の絵文字を Firestore に保存し、投稿時にも同じアイコンを使用する
+    private func saveProfileIcon(_ icon: String) {
+        guard let userId = Auth.auth().currentUser?.uid,
+              AnonymousProfileIcon.choices.contains(icon) else { return }
 
-    /// 画像を読み込み（PhotosPicker 選択時）し、SwiftData に保存
-    func loadImage() {
-        guard let item = selectedItem else { return }
-        item.loadTransferable(type: Data.self) { result in
-            switch result {
-            case .success(let data):
-                guard let data = data, let uiImage = UIImage(data: data) else { return }
-                DispatchQueue.main.async {
-                    selectedImage = Image(uiImage: uiImage)
-                    saveProfileImageToSwiftData(data: data)
-                }
-            case .failure(let error):
-                print("画像の読み込みに失敗しました: \(error.localizedDescription)")
+        let previousIcon = selectedIcon
+        selectedIcon = icon
+        Firestore.firestore().collection("users").document(userId).setData([
+            "userIconEmoji": icon,
+            "updatedAt": Timestamp(date: Date())
+        ], merge: true) { error in
+            if let error {
+                selectedIcon = previousIcon
+                print("アイコン保存エラー: \(error.localizedDescription)")
             }
         }
     }
 
-    /// プロフィール画像を SwiftData に保存（端末1件のみ保持）
-    private func saveProfileImageToSwiftData(data: Data) {
-        if let existing = profiles.first {
-            existing.profileImageData = data
-            existing.updatedAt = Date()
-        } else {
-            modelContext.insert(UserProfile(profileImageData: data, updatedAt: Date()))
+    /// 以前の写真アイコンを端末に残さず、絵文字だけをアイコンとして扱う。
+    private func removeLegacyProfileImages() {
+        let profilesWithImage = profiles.filter { $0.profileImageData != nil }
+        guard !profilesWithImage.isEmpty else { return }
+
+        profilesWithImage.forEach {
+            $0.profileImageData = nil
+            $0.updatedAt = Date()
         }
+
         do {
             try modelContext.save()
         } catch {
-            print("プロフィール画像の保存に失敗しました: \(error.localizedDescription)")
+            print("以前のプロフィール画像の削除に失敗しました: \(error.localizedDescription)")
         }
     }
     

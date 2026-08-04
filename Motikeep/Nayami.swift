@@ -40,7 +40,7 @@ struct Mynayami: Identifiable {
     let text: String
     let userId: String  // 投稿者のユーザーID
     let username: String  // 投稿者のユーザー名
-    let userIconUrl: String?  // 投稿者のアイコンURL
+    let userIconEmoji: String  // 投稿者が選択した匿名アイコン
     var replies: [NayamiReply] = []
     let createdAt: Date
     
@@ -50,18 +50,18 @@ struct Mynayami: Identifiable {
         self.text = data["text"] as? String ?? ""
         self.userId = data["userId"] as? String ?? ""
         self.username = data["username"] as? String ?? "匿名"
-        self.userIconUrl = data["userIconUrl"] as? String
+        self.userIconEmoji = AnonymousProfileIcon.sanitized(data["userIconEmoji"] as? String)
         self.createdAt = (data["createdAt"] as? Timestamp)?.dateValue() ?? Date()
         self.replies = []
     }
     
     /// 新規作成用
-    init(id: String, text: String, userId: String, username: String, userIconUrl: String?, createdAt: Date) {
+    init(id: String, text: String, userId: String, username: String, userIconEmoji: String, createdAt: Date) {
         self.id = id
         self.text = text
         self.userId = userId
         self.username = username
-        self.userIconUrl = userIconUrl
+        self.userIconEmoji = AnonymousProfileIcon.sanitized(userIconEmoji)
         self.createdAt = createdAt
         self.replies = []
     }
@@ -274,19 +274,19 @@ class NayamiViewModel: ObservableObject {
             guard let self = self else { return }
             
             var username = "匿名"
-            var userIconUrl: String? = nil
+            var userIconEmoji = AnonymousProfileIcon.defaultEmoji
             
             if let document = document, document.exists {
                 let data = document.data()
                 username = data?["username"] as? String ?? "匿名"
-                userIconUrl = data?["userIconUrl"] as? String
+                userIconEmoji = AnonymousProfileIcon.sanitized(data?["userIconEmoji"] as? String)
             }
             
             let nayamiData: [String: Any] = [
                 "text": text,
                 "userId": userId,
                 "username": username,
-                "userIconUrl": userIconUrl as Any,
+                "userIconEmoji": userIconEmoji,
                 "createdAt": Timestamp(date: Date())
             ]
             
@@ -539,13 +539,10 @@ struct Nayami: View {
                         NavigationLink(destination: NayamiDetailView(nayamiID: nayami.id, NayamiviewModel: viewModel)) {
                             HStack(alignment: .top, spacing: 12) {
                                 // プロフィールアイコン
-                                Circle()
-                                    .fill(Color.gray.opacity(0.3))
+                                Text(nayami.userIconEmoji)
+                                    .font(.title2)
                                     .frame(width: 40, height: 40)
-                                    .overlay {
-                                        Image(systemName: "person.fill")
-                                            .foregroundColor(.gray)
-                                    }
+                                    .background(Color.gray.opacity(0.15), in: Circle())
                                 
                                 // 投稿内容
                                 VStack(alignment: .leading, spacing: 4) {
