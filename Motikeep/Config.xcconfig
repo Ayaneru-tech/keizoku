@@ -1,0 +1,8 @@
+// Shared build settings. Personal credentials are optionally supplied by Secrets.xcconfig.
+FIREBASE_API_KEY =
+FIREBASE_GCM_SENDER_ID =
+FIREBASE_GOOGLE_APP_ID =
+FIREBASE_PROJECT_ID =
+FIREBASE_STORAGE_BUCKET =
+
+#include? "Secrets.xcconfig"

@@ -16,6 +16,7 @@
 
 /* Begin PBXFileReference section */
 		488894312E62FB7400EB3EBE /* Motikeep.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Motikeep.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A1B2C3D4E5F60708090A0B0C /* Config.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Motikeep/Config.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -59,6 +60,7 @@
 			isa = PBXGroup;
 			children = (
 				484010882E45980700966BC3 /* Motikeep */,
+				A1B2C3D4E5F60708090A0B0C /* Config.xcconfig */,
 				488894312E62FB7400EB3EBE /* Motikeep.app */,
 			);
 			sourceTree = "<group>";
@@ -80,6 +82,7 @@
 			);
 			fileSystemSynchronizedGroups = (
 				484010882E45980700966BC3 /* Motikeep */,
+				A1B2C3D4E5F60708090A0B0C /* Config.xcconfig */,
 			);
 			name = Motikeep;
 			packageProductDependencies = (
@@ -272,6 +275,7 @@
 			name = Release;
 		};
 		484010922E45980800966BC3 /* Debug */ = {
+			baseConfigurationReference = A1B2C3D4E5F60708090A0B0C /* Config.xcconfig */;
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
@@ -301,6 +305,7 @@
 			name = Debug;
 		};
 		484010932E45980800966BC3 /* Release */ = {
+			baseConfigurationReference = A1B2C3D4E5F60708090A0B0C /* Config.xcconfig */;
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;

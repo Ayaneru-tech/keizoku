@@ -1,0 +1,3 @@
+# Local credentials and Firebase's generated configuration
+Motikeep/Secrets.xcconfig
+Motikeep/GoogleService-Info.plist

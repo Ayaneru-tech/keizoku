@@ -15,9 +15,28 @@ class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDele
         _ application: UIApplication,
         didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
     ) -> Bool {
-        FirebaseApp.configure()
+        FirebaseApp.configure(options: firebaseOptions())
         UNUserNotificationCenter.current().delegate = self
         return true
+    }
+
+    private func firebaseOptions() -> FirebaseOptions {
+        let info = Bundle.main.infoDictionary ?? [:]
+        let value = { (key: String) -> String in
+            guard let value = info[key] as? String, !value.isEmpty else {
+                fatalError("Missing Firebase setting: \(key). Set it in Secrets.xcconfig.")
+            }
+            return value
+        }
+
+        let options = FirebaseOptions(
+            googleAppID: value("FIREBASE_GOOGLE_APP_ID"),
+            gcmSenderID: value("FIREBASE_GCM_SENDER_ID")
+        )
+        options.apiKey = value("FIREBASE_API_KEY")
+        options.projectID = value("FIREBASE_PROJECT_ID")
+        options.storageBucket = value("FIREBASE_STORAGE_BUCKET")
+        return options
     }
 
     func userNotificationCenter(
