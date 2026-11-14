@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import SwiftData
     
 extension UIImage {
     static func imageWithColor(_ color: UIColor, size: CGSize) -> UIImage {
@@ -21,6 +22,24 @@ extension UIImage {
 
     struct ContentView: View {
         @State private var selection = 0
+
+        @Query(sort: \Item.date)
+        private var widgetItems: [Item]
+
+        private var widgetSyncToken: String {
+            widgetItems.map { item in
+                [
+                    item.id.uuidString,
+                    item.title,
+                    String(item.date.timeIntervalSinceReferenceDate),
+                    String(item.isCompleted),
+                    String(item.isAllDay),
+                    item.tag.rawValue,
+                    item.category.rawValue
+                ].joined(separator: "|")
+            }
+            .joined(separator: "\u{1F}")
+        }
         
         
         init() {
@@ -60,7 +79,11 @@ extension UIImage {
             Tab("User",systemImage: "person"){
                 UserView()
             }
-        }.accentColor(.button)
+        }
+        .accentColor(.button)
+        .onChange(of: widgetSyncToken, initial: true) { _, _ in
+            WidgetDataSync.save(items: widgetItems)
+        }
     }
         
         

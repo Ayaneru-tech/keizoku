@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A10000000000000000000001 /* MotikeepWidgetExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A10000000000000000000002 /* MotikeepWidgetExtension.appex */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		484010D52E45D7A500966BC3 /* FSCalendar in Frameworks */ = {isa = PBXBuildFile; productRef = 484010D42E45D7A500966BC3 /* FSCalendar */; };
 		4888944B2E63037F00EB3EBE /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = 4888944A2E63037F00EB3EBE /* FirebaseCore */; };
 		4888944D2E63037F00EB3EBE /* FirebaseDatabase in Frameworks */ = {isa = PBXBuildFile; productRef = 4888944C2E63037F00EB3EBE /* FirebaseDatabase */; };
@@ -14,9 +15,34 @@
 		48DF6D6D2E49803A0060A913 /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = 48DF6D6C2E49803A0060A913 /* FirebaseAuth */; };
 /* End PBXBuildFile section */
 
+/* Begin PBXContainerItemProxy section */
+		A1000000000000000000000A /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 4840107E2E45980700966BC3 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A1000000000000000000000C;
+			remoteInfo = MotikeepWidgetExtension;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		A10000000000000000000009 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				A10000000000000000000001 /* MotikeepWidgetExtension.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
 		488894312E62FB7400EB3EBE /* Motikeep.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Motikeep.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		A1B2C3D4E5F60708090A0B0C /* Config.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Motikeep/Config.xcconfig; sourceTree = "<group>"; };
+		A10000000000000000000002 /* MotikeepWidgetExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = MotikeepWidgetExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		A1B2C3D4E5F60708090A0B0C /* Motikeep/Config.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Motikeep/Config.xcconfig; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -24,8 +50,18 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Info.plist,
+				MotikeepWidget/Info.plist,
+				MotikeepWidget/MotikeepWidget.entitlements,
+				MotikeepWidget/MotikeepWidget.swift,
 			);
 			target = 484010852E45980700966BC3 /* Motikeep */;
+		};
+		A10000000000000000000004 /* Exceptions for "MotikeepWidget" folder in "MotikeepWidgetExtension" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = A1000000000000000000000C /* MotikeepWidgetExtension */;
 		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
@@ -36,6 +72,14 @@
 				482596E92F5ECCE900F0BF34 /* Exceptions for "Motikeep" folder in "Motikeep" target */,
 			);
 			path = Motikeep;
+			sourceTree = "<group>";
+		};
+		A10000000000000000000005 /* MotikeepWidget */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				A10000000000000000000004 /* Exceptions for "MotikeepWidget" folder in "MotikeepWidgetExtension" target */,
+			);
+			path = Motikeep/MotikeepWidget;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -53,6 +97,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A10000000000000000000006 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -60,8 +111,10 @@
 			isa = PBXGroup;
 			children = (
 				484010882E45980700966BC3 /* Motikeep */,
-				A1B2C3D4E5F60708090A0B0C /* Config.xcconfig */,
+				A10000000000000000000005 /* MotikeepWidget */,
+				A1B2C3D4E5F60708090A0B0C /* Motikeep/Config.xcconfig */,
 				488894312E62FB7400EB3EBE /* Motikeep.app */,
+				A10000000000000000000002 /* MotikeepWidgetExtension.appex */,
 			);
 			sourceTree = "<group>";
 		};
@@ -75,14 +128,15 @@
 				484010822E45980700966BC3 /* Sources */,
 				484010832E45980700966BC3 /* Frameworks */,
 				484010842E45980700966BC3 /* Resources */,
+				A10000000000000000000009 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				A1000000000000000000000B /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				484010882E45980700966BC3 /* Motikeep */,
-				A1B2C3D4E5F60708090A0B0C /* Config.xcconfig */,
 			);
 			name = Motikeep;
 			packageProductDependencies = (
@@ -96,6 +150,28 @@
 			productReference = 488894312E62FB7400EB3EBE /* Motikeep.app */;
 			productType = "com.apple.product-type.application";
 		};
+		A1000000000000000000000C /* MotikeepWidgetExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A1000000000000000000000F /* Build configuration list for PBXNativeTarget "MotikeepWidgetExtension" */;
+			buildPhases = (
+				A10000000000000000000007 /* Sources */,
+				A10000000000000000000006 /* Frameworks */,
+				A10000000000000000000008 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A10000000000000000000005 /* MotikeepWidget */,
+			);
+			name = MotikeepWidgetExtension;
+			packageProductDependencies = (
+			);
+			productName = MotikeepWidgetExtension;
+			productReference = A10000000000000000000002 /* MotikeepWidgetExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -107,6 +183,9 @@
 				LastUpgradeCheck = 1640;
 				TargetAttributes = {
 					484010852E45980700966BC3 = {
+						CreatedOnToolsVersion = 16.4;
+					};
+					A1000000000000000000000C = {
 						CreatedOnToolsVersion = 16.4;
 					};
 				};
@@ -130,12 +209,20 @@
 			projectRoot = "";
 			targets = (
 				484010852E45980700966BC3 /* Motikeep */,
+				A1000000000000000000000C /* MotikeepWidgetExtension */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		484010842E45980700966BC3 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A10000000000000000000008 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -152,7 +239,22 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A10000000000000000000007 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		A1000000000000000000000B /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A1000000000000000000000C /* MotikeepWidgetExtension */;
+			targetProxy = A1000000000000000000000A /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		4840108F2E45980800966BC3 /* Debug */ = {
@@ -275,13 +377,14 @@
 			name = Release;
 		};
 		484010922E45980800966BC3 /* Debug */ = {
-			baseConfigurationReference = A1B2C3D4E5F60708090A0B0C /* Config.xcconfig */;
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = A1B2C3D4E5F60708090A0B0C /* Motikeep/Config.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Motikeep/Motikeep.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 5;
 				DEVELOPMENT_TEAM = 5GA7QQTW2K;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -295,7 +398,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.2;
+				MARKETING_VERSION = 1.4;
 				PRODUCT_BUNDLE_IDENTIFIER = app.tanigawa.ayaneru.Motikeep;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -305,13 +408,14 @@
 			name = Debug;
 		};
 		484010932E45980800966BC3 /* Release */ = {
-			baseConfigurationReference = A1B2C3D4E5F60708090A0B0C /* Config.xcconfig */;
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = A1B2C3D4E5F60708090A0B0C /* Motikeep/Config.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Motikeep/Motikeep.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 5;
 				DEVELOPMENT_TEAM = 5GA7QQTW2K;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -325,9 +429,61 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.2;
+				MARKETING_VERSION = 1.4;
 				PRODUCT_BUNDLE_IDENTIFIER = app.tanigawa.ayaneru.Motikeep;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		A1000000000000000000000D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Motikeep/MotikeepWidget/MotikeepWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 5;
+				DEVELOPMENT_TEAM = 5GA7QQTW2K;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Motikeep/MotikeepWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.5;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.4;
+				PRODUCT_BUNDLE_IDENTIFIER = app.tanigawa.ayaneru.Motikeep.MotikeepWidget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		A1000000000000000000000E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Motikeep/MotikeepWidget/MotikeepWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 5;
+				DEVELOPMENT_TEAM = 5GA7QQTW2K;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Motikeep/MotikeepWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.5;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.4;
+				PRODUCT_BUNDLE_IDENTIFIER = app.tanigawa.ayaneru.Motikeep.MotikeepWidget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -351,6 +507,15 @@
 			buildConfigurations = (
 				484010922E45980800966BC3 /* Debug */,
 				484010932E45980800966BC3 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A1000000000000000000000F /* Build configuration list for PBXNativeTarget "MotikeepWidgetExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A1000000000000000000000D /* Debug */,
+				A1000000000000000000000E /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

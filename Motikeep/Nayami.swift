@@ -168,8 +168,13 @@ class NayamiViewModel: ObservableObject {
                 self.isReceivingInitialNayamiSnapshot = false
                 
                 // ブロックしたユーザーの投稿を除外
+                let repliesByNayamiID = Dictionary(
+                    uniqueKeysWithValues: self.nayamiList.map { ($0.id, $0.replies) }
+                )
                 let allNayami = documents.map { doc in
-                    Mynayami(id: doc.documentID, data: doc.data())
+                    var nayami = Mynayami(id: doc.documentID, data: doc.data())
+                    nayami.replies = repliesByNayamiID[nayami.id] ?? []
+                    return nayami
                 }
                 
                 self.nayamiList = allNayami.filter { nayami in

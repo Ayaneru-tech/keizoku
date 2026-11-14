@@ -169,11 +169,13 @@ struct HomeView: View {
     /// UserDefaultsから目標を読み込み
     func loadMokuhyo() {
         mokuhyo = UserDefaults.standard.string(forKey: mokuhyoKey) ?? ""
+        WidgetDataSync.save(goal: mokuhyo)
     }
     
     /// 目標をUserDefaultsに保存
     func saveMokuhyo() {
         UserDefaults.standard.set(mokuhyo, forKey: mokuhyoKey)
+        WidgetDataSync.save(goal: mokuhyo)
     }
 
     /// 選択日一覧から予定またはToDoを削除する
