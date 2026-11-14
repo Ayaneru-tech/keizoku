@@ -180,6 +180,7 @@ struct HomeView: View {
 
     /// 選択日一覧から予定またはToDoを削除する
     func deleteItem(_ item: Item) {
+        NotificationManager.shared.cancelNotification(for: item)
         modelContext.delete(item)
         try? modelContext.save()
     }
@@ -189,6 +190,12 @@ struct HomeView: View {
         item.isCompleted.toggle()
         item.completedAt = item.isCompleted ? Date() : nil
         try? modelContext.save()
+
+        if item.isCompleted {
+            NotificationManager.shared.cancelNotification(for: item)
+        } else {
+            NotificationManager.shared.scheduleNotification(for: item)
+        }
     }
     
     /// 日付を「yyyy年M月d日」形式でフォーマット

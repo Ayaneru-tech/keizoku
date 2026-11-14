@@ -7,12 +7,12 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		A10000000000000000000001 /* MotikeepWidgetExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A10000000000000000000002 /* MotikeepWidgetExtension.appex */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		484010D52E45D7A500966BC3 /* FSCalendar in Frameworks */ = {isa = PBXBuildFile; productRef = 484010D42E45D7A500966BC3 /* FSCalendar */; };
 		4888944B2E63037F00EB3EBE /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = 4888944A2E63037F00EB3EBE /* FirebaseCore */; };
 		4888944D2E63037F00EB3EBE /* FirebaseDatabase in Frameworks */ = {isa = PBXBuildFile; productRef = 4888944C2E63037F00EB3EBE /* FirebaseDatabase */; };
 		4888944F2E63037F00EB3EBE /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = 4888944E2E63037F00EB3EBE /* FirebaseFirestore */; };
 		48DF6D6D2E49803A0060A913 /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = 48DF6D6C2E49803A0060A913 /* FirebaseAuth */; };
+		A10000000000000000000001 /* MotikeepWidgetExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A10000000000000000000002 /* MotikeepWidgetExtension.appex */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -49,14 +49,17 @@
 		482596E92F5ECCE900F0BF34 /* Exceptions for "Motikeep" folder in "Motikeep" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				Config.xcconfig,
 				Info.plist,
+				"Motikeep-source-safe-20260830.zip",
 				MotikeepWidget/Info.plist,
-				MotikeepWidget/MotikeepWidget.entitlements,
 				MotikeepWidget/MotikeepWidget.swift,
+				Secrets.xcconfig,
+				Secrets.xcconfig.example,
 			);
 			target = 484010852E45980700966BC3 /* Motikeep */;
 		};
-		A10000000000000000000004 /* Exceptions for "MotikeepWidget" folder in "MotikeepWidgetExtension" target */ = {
+		A10000000000000000000004 /* Exceptions for "Motikeep/MotikeepWidget" folder in "MotikeepWidgetExtension" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Info.plist,
@@ -74,10 +77,10 @@
 			path = Motikeep;
 			sourceTree = "<group>";
 		};
-		A10000000000000000000005 /* MotikeepWidget */ = {
+		A10000000000000000000005 /* Motikeep/MotikeepWidget */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
-				A10000000000000000000004 /* Exceptions for "MotikeepWidget" folder in "MotikeepWidgetExtension" target */,
+				A10000000000000000000004 /* Exceptions for "Motikeep/MotikeepWidget" folder in "MotikeepWidgetExtension" target */,
 			);
 			path = Motikeep/MotikeepWidget;
 			sourceTree = "<group>";
@@ -111,7 +114,7 @@
 			isa = PBXGroup;
 			children = (
 				484010882E45980700966BC3 /* Motikeep */,
-				A10000000000000000000005 /* MotikeepWidget */,
+				A10000000000000000000005 /* Motikeep/MotikeepWidget */,
 				A1B2C3D4E5F60708090A0B0C /* Motikeep/Config.xcconfig */,
 				488894312E62FB7400EB3EBE /* Motikeep.app */,
 				A10000000000000000000002 /* MotikeepWidgetExtension.appex */,
@@ -163,7 +166,7 @@
 			dependencies = (
 			);
 			fileSystemSynchronizedGroups = (
-				A10000000000000000000005 /* MotikeepWidget */,
+				A10000000000000000000005 /* Motikeep/MotikeepWidget */,
 			);
 			name = MotikeepWidgetExtension;
 			packageProductDependencies = (

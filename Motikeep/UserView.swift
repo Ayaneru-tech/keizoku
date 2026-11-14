@@ -17,6 +17,8 @@ struct UserView: View {
     @State private var isDeletingAccount = false
     @State private var deleteErrorMessage = ""
     @State private var showBlockedUsersSheet = false
+    @State private var showWordboxSheet = false
+    @State private var showTodoHistorySheet = false
     @State private var isLoggedIn = false
     @State private var userEmail = ""
     @State private var username = ""
@@ -78,6 +80,38 @@ struct UserView: View {
                 
                 // メニュー
                 VStack(spacing: 15) {
+                    Button {
+                        showWordboxSheet = true
+                    } label: {
+                        HStack {
+                            Image(systemName: "character.book.closed")
+                            Text("Wordbox")
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                        }
+                        .foregroundColor(.button)
+                        .padding()
+                        .background(Color.button.opacity(0.1))
+                        .cornerRadius(10)
+                    }
+                    .padding(.horizontal)
+
+                    Button {
+                        showTodoHistorySheet = true
+                    } label: {
+                        HStack {
+                            Image(systemName: "clock.arrow.circlepath")
+                            Text("Todo履歴")
+                            Spacer()
+                            Image(systemName: "chevron.right")
+                        }
+                        .foregroundColor(.button)
+                        .padding()
+                        .background(Color.button.opacity(0.1))
+                        .cornerRadius(10)
+                    }
+                    .padding(.horizontal)
+
                     if isLoggedIn {
                         // ユーザー名編集ボタン
                         Button(action: {
@@ -193,6 +227,14 @@ struct UserView: View {
             // ブロックリスト表示シート
             .sheet(isPresented: $showBlockedUsersSheet) {
                 BlockedUsersView()
+            }
+            .sheet(isPresented: $showWordboxSheet) {
+                MemoView()
+            }
+            .sheet(isPresented: $showTodoHistorySheet) {
+                NavigationStack {
+                    TodoHistoryView()
+                }
             }
             .sheet(isPresented: $showIconPicker) {
                 NavigationStack {

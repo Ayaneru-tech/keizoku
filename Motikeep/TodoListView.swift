@@ -275,6 +275,7 @@ struct TodoHistoryView: View {
         item.isCompleted = false
         item.completedAt = nil
         try? modelContext.save()
+        NotificationManager.shared.scheduleNotification(for: item)
     }
 
     private func formatDate(_ date: Date) -> String {

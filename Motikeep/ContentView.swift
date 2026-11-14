@@ -21,7 +21,7 @@ extension UIImage {
 }
 
     struct ContentView: View {
-        @State private var selection = 0
+        @State private var selection: MainTab = .today
 
         @Query(sort: \Item.date)
         private var widgetItems: [Item]
@@ -63,20 +63,16 @@ extension UIImage {
        
         
     var body: some View {
-        TabView {
-            Tab("Home", systemImage: "house") {
-                HomeView()
+        TabView(selection: $selection) {
+            Tab("今日", systemImage: "calendar", value: .today) {
+                TodayView {
+                    selection = .profile
+                }
             }
-            Tab("Todo", systemImage: "list.bullet") {
-                TodoListView()
-            }
-            Tab("Nayamispace",systemImage: "arrow.left.arrow.right"){
+            Tab("ひろば", systemImage: "person.2", value: .community) {
                 Nayami()
             }
-            Tab("Wordbox",systemImage: "book"){
-                MemoView()
-            }
-            Tab("User",systemImage: "person"){
+            Tab("マイ", systemImage: "person", value: .profile) {
                 UserView()
             }
         }
@@ -87,6 +83,12 @@ extension UIImage {
     }
         
         
+}
+
+private enum MainTab: Hashable {
+    case today
+    case community
+    case profile
 }
 
 #Preview {

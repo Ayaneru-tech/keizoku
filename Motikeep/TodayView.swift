@@ -1,0 +1,754 @@
+import SwiftUI
+import SwiftData
+
+struct TodayView: View {
+    @Environment(\.modelContext) private var modelContext
+    @Query(sort: \Item.date) private var items: [Item]
+
+    @State private var selectedDate = Calendar.current.startOfDay(for: Date())
+    @State private var displayedMonth = Calendar.current.startOfMonth(containing: Date())
+    @State private var goal = ""
+    @State private var isQuickAddPresented = false
+
+    private let goalKey = "Mokuhyo"
+    var onProfileTap: () -> Void = { }
+
+    private var selectedItems: [Item] {
+        items
+            .filter { Calendar.current.isDate($0.date, inSameDayAs: selectedDate) }
+            .sorted {
+                if $0.isAllDay != $1.isAllDay {
+                    return $0.isAllDay
+                }
+                return $0.date < $1.date
+            }
+    }
+
+    var body: some View {
+        NavigationStack {
+            ZStack {
+                Color(uiColor: .systemGroupedBackground)
+                    .ignoresSafeArea()
+
+                ScrollView {
+                    VStack(spacing: 16) {
+                        header
+                        goalCard
+                        calendarCard
+                        agenda
+                    }
+                    .padding(.horizontal, 16)
+                    .padding(.top, 12)
+                    .padding(.bottom, 12)
+                }
+            }
+            .safeAreaInset(edge: .bottom) {
+                quickAddButton
+            }
+            .toolbar(.hidden, for: .navigationBar)
+            .onAppear {
+                goal = UserDefaults.standard.string(forKey: goalKey) ?? ""
+                WidgetDataSync.save(goal: goal)
+            }
+            .sheet(isPresented: $isQuickAddPresented) {
+                QuickAddSheet(initialDate: selectedDate) { draft in
+                    addItem(from: draft)
+                }
+                .presentationDetents([.medium, .large])
+                .presentationDragIndicator(.visible)
+            }
+        }
+    }
+
+    private var header: some View {
+        HStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("今日")
+                    .font(.system(size: 36, weight: .bold, design: .rounded))
+                Text(Self.headerDateFormatter.string(from: Date()))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+
+            Spacer()
+
+            Button(action: onProfileTap) {
+                Image(systemName: "person.fill")
+                    .font(.title3)
+                    .foregroundStyle(Color.button)
+                    .frame(width: 44, height: 44)
+                    .background(Color.button.opacity(0.12), in: Circle())
+            }
+            .accessibilityLabel("マイページを開く")
+        }
+    }
+
+    private var goalCard: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "target")
+                .font(.title3)
+                .foregroundStyle(Color.button)
+
+            Text("今週の目標")
+                .font(.subheadline.weight(.semibold))
+
+            TextField("目標を入力", text: $goal)
+                .font(.subheadline)
+                .multilineTextAlignment(.trailing)
+                .submitLabel(.done)
+                .onChange(of: goal) { _, newValue in
+                    UserDefaults.standard.set(newValue, forKey: goalKey)
+                    WidgetDataSync.save(goal: newValue)
+                }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .background(Color.button.opacity(0.09), in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    private var calendarCard: some View {
+        MonthCalendarCard(
+            displayedMonth: $displayedMonth,
+            selectedDate: $selectedDate,
+            items: items
+        )
+    }
+
+    private var agenda: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text(Self.agendaDateFormatter.string(from: selectedDate) + "の予定")
+                    .font(.title3.bold())
+
+                Spacer()
+
+                if !selectedItems.isEmpty {
+                    Text("\(selectedItems.count)件")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            if selectedItems.isEmpty {
+                ContentUnavailableView(
+                    "予定はありません",
+                    systemImage: "calendar.badge.plus",
+                    description: Text("下の入力欄からすぐに追加できます")
+                )
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 8)
+            } else {
+                LazyVStack(spacing: 8) {
+                    ForEach(selectedItems) { item in
+                        AgendaRow(
+                            item: item,
+                            onToggle: { toggleCompletion(item) },
+                            onDelete: { delete(item) }
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private var quickAddButton: some View {
+        Button {
+            isQuickAddPresented = true
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "plus")
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(Color.button)
+                Text("やることを追加")
+                    .foregroundStyle(.secondary)
+                Spacer()
+            }
+            .padding(.horizontal, 18)
+            .frame(height: 54)
+            .background(.background, in: Capsule())
+            .overlay {
+                Capsule()
+                    .stroke(Color.button.opacity(0.22), lineWidth: 1)
+            }
+            .shadow(color: .black.opacity(0.08), radius: 10, y: 3)
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .background(.ultraThinMaterial)
+    }
+
+    private func addItem(from draft: QuickAddDraft) {
+        let notificationDates = draft.notificationEnabled
+            ? draft.notificationTimings.map { $0.notificationDate(before: draft.date) }
+            : []
+        let item = Item(
+            title: draft.title,
+            date: draft.date,
+            notificationEnabled: draft.notificationEnabled,
+            notificationDate: notificationDates.first,
+            notificationDates: notificationDates,
+            isAllDay: draft.isAllDay,
+            tag: draft.tag,
+            category: draft.category
+        )
+
+        modelContext.insert(item)
+        try? modelContext.save()
+
+        if draft.notificationEnabled {
+            NotificationManager.shared.requestPermission()
+            NotificationManager.shared.scheduleNotification(for: item)
+        }
+    }
+
+    private func toggleCompletion(_ item: Item) {
+        guard item.tag == .todo else { return }
+        item.isCompleted.toggle()
+        item.completedAt = item.isCompleted ? Date() : nil
+        try? modelContext.save()
+
+        if item.isCompleted {
+            NotificationManager.shared.cancelNotification(for: item)
+        } else {
+            NotificationManager.shared.scheduleNotification(for: item)
+        }
+    }
+
+    private func delete(_ item: Item) {
+        NotificationManager.shared.cancelNotification(for: item)
+        modelContext.delete(item)
+        try? modelContext.save()
+    }
+
+    private static let headerDateFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "ja_JP")
+        formatter.dateFormat = "M月d日 EEEE"
+        return formatter
+    }()
+
+    private static let agendaDateFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "ja_JP")
+        formatter.dateFormat = "M月d日"
+        return formatter
+    }()
+}
+
+private struct MonthCalendarCard: View {
+    @Binding var displayedMonth: Date
+    @Binding var selectedDate: Date
+    let items: [Item]
+
+    private let calendar = Calendar.current
+    private let weekdaySymbols = ["日", "月", "火", "水", "木", "金", "土"]
+
+    private var dates: [Date?] {
+        guard let dayRange = calendar.range(of: .day, in: .month, for: displayedMonth),
+              let firstDay = calendar.date(
+                from: calendar.dateComponents([.year, .month], from: displayedMonth)
+              ) else { return [] }
+
+        let leadingEmptyCount = calendar.component(.weekday, from: firstDay) - 1
+        var result = Array<Date?>(repeating: nil, count: leadingEmptyCount)
+        result.append(contentsOf: dayRange.compactMap { day in
+            calendar.date(byAdding: .day, value: day - 1, to: firstDay)
+        })
+
+        let trailingEmptyCount = (7 - result.count % 7) % 7
+        result.append(contentsOf: Array<Date?>(repeating: nil, count: trailingEmptyCount))
+        return result
+    }
+
+    var body: some View {
+        VStack(spacing: 10) {
+            HStack {
+                Button {
+                    changeMonth(by: -1)
+                } label: {
+                    Image(systemName: "chevron.left")
+                        .frame(width: 36, height: 36)
+                }
+                .accessibilityLabel("前の月")
+
+                Spacer()
+
+                Text(Self.monthFormatter.string(from: displayedMonth))
+                    .font(.headline)
+
+                Spacer()
+
+                Button {
+                    changeMonth(by: 1)
+                } label: {
+                    Image(systemName: "chevron.right")
+                        .frame(width: 36, height: 36)
+                }
+                .accessibilityLabel("次の月")
+            }
+            .foregroundStyle(.primary)
+
+            HStack(spacing: 0) {
+                ForEach(Array(weekdaySymbols.enumerated()), id: \.offset) { index, symbol in
+                    Text(symbol)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(weekdayColor(at: index))
+                        .frame(maxWidth: .infinity)
+                }
+            }
+
+            LazyVGrid(
+                columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 7),
+                spacing: 6
+            ) {
+                ForEach(dates.indices, id: \.self) { index in
+                    if let date = dates[index] {
+                        dayCell(date)
+                    } else {
+                        Color.clear
+                            .frame(height: 38)
+                    }
+                }
+            }
+
+            HStack(spacing: 14) {
+                legend(color: .button, text: "Todo")
+                legend(color: .blue, text: "予定")
+                legend(color: .mint, text: "健康")
+                Spacer()
+            }
+        }
+        .padding(14)
+        .background(.background, in: RoundedRectangle(cornerRadius: 20))
+        .shadow(color: .black.opacity(0.05), radius: 10, y: 3)
+    }
+
+    private func dayCell(_ date: Date) -> some View {
+        let isSelected = calendar.isDate(date, inSameDayAs: selectedDate)
+        let dayItems = items.filter {
+            Calendar.current.isDate($0.date, inSameDayAs: date) &&
+            !($0.tag == .todo && $0.isCompleted)
+        }
+
+        return Button {
+            selectedDate = calendar.startOfDay(for: date)
+        } label: {
+            VStack(spacing: 3) {
+                Text("\(calendar.component(.day, from: date))")
+                    .font(.subheadline.weight(isSelected ? .bold : .medium))
+                    .foregroundStyle(isSelected ? Color.white : dayTextColor(date))
+                    .frame(width: 30, height: 26)
+                    .background(isSelected ? Color.button : Color.clear, in: Circle())
+
+                HStack(spacing: 2) {
+                    ForEach(Array(dayItems.prefix(3)), id: \.id) { item in
+                        Circle()
+                            .fill(markerColor(for: item))
+                            .frame(width: 5, height: 5)
+                    }
+                }
+                .frame(height: 6)
+            }
+            .frame(maxWidth: .infinity)
+            .frame(height: 38)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Self.accessibilityDateFormatter.string(from: date))
+        .accessibilityValue(dayItems.isEmpty ? "予定なし" : "予定\(dayItems.count)件")
+    }
+
+    private func changeMonth(by value: Int) {
+        guard let newMonth = calendar.date(byAdding: .month, value: value, to: displayedMonth) else {
+            return
+        }
+        displayedMonth = calendar.startOfMonth(containing: newMonth)
+        selectedDate = displayedMonth
+    }
+
+    private func markerColor(for item: Item) -> Color {
+        if item.category == .health {
+            return .mint
+        }
+        return item.tag == .plan ? .blue : .button
+    }
+
+    private func dayTextColor(_ date: Date) -> Color {
+        switch calendar.component(.weekday, from: date) {
+        case 1: return .red
+        case 7: return .blue
+        default: return .primary
+        }
+    }
+
+    private func weekdayColor(at index: Int) -> Color {
+        switch index {
+        case 0: return .red
+        case 6: return .blue
+        default: return .secondary
+        }
+    }
+
+    private func legend(color: Color, text: String) -> some View {
+        HStack(spacing: 4) {
+            Circle()
+                .fill(color)
+                .frame(width: 6, height: 6)
+            Text(text)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private static let monthFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "ja_JP")
+        formatter.dateFormat = "yyyy年M月"
+        return formatter
+    }()
+
+    private static let accessibilityDateFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "ja_JP")
+        formatter.dateFormat = "yyyy年M月d日"
+        return formatter
+    }()
+}
+
+private struct AgendaRow: View {
+    let item: Item
+    let onToggle: () -> Void
+    let onDelete: () -> Void
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Button(action: onToggle) {
+                Image(systemName: leadingIcon)
+                    .font(.title3)
+                    .foregroundStyle(leadingColor)
+            }
+            .buttonStyle(.plain)
+            .disabled(item.tag == .plan)
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(item.title)
+                    .font(.body.weight(.medium))
+                    .strikethrough(item.isCompleted)
+                    .foregroundStyle(item.isCompleted ? .secondary : .primary)
+
+                HStack(spacing: 5) {
+                    Text(item.isAllDay ? "終日" : Self.timeFormatter.string(from: item.date))
+                    Text("・")
+                    Text(item.category.title)
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
+
+            Spacer()
+
+            if item.notificationEnabled && !item.isCompleted {
+                Image(systemName: "bell.fill")
+                    .font(.caption)
+                    .foregroundStyle(Color.button)
+            }
+        }
+        .padding(.horizontal, 14)
+        .frame(minHeight: 58)
+        .background(.background, in: RoundedRectangle(cornerRadius: 14))
+        .overlay(alignment: .leading) {
+            Capsule()
+                .fill(accentColor)
+                .frame(width: 4)
+                .padding(.vertical, 8)
+        }
+        .contextMenu {
+            Button(role: .destructive, action: onDelete) {
+                Label("削除", systemImage: "trash")
+            }
+        }
+    }
+
+    private var leadingIcon: String {
+        if item.tag == .plan {
+            return "calendar.circle.fill"
+        }
+        return item.isCompleted ? "checkmark.circle.fill" : "circle"
+    }
+
+    private var leadingColor: Color {
+        if item.tag == .plan {
+            return .blue
+        }
+        return item.isCompleted ? .button : .secondary
+    }
+
+    private var accentColor: Color {
+        if item.category == .health {
+            return .mint
+        }
+        return item.tag == .plan ? .blue : .button
+    }
+
+    private static let timeFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "ja_JP")
+        formatter.dateFormat = "HH:mm"
+        return formatter
+    }()
+}
+
+private struct QuickAddDraft {
+    let title: String
+    let date: Date
+    let isAllDay: Bool
+    let tag: ItemTag
+    let category: ItemCategory
+    let notificationEnabled: Bool
+    let notificationTimings: [NotificationTimingOption]
+}
+
+private struct QuickAddSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @FocusState private var isTitleFocused: Bool
+
+    @State private var title = ""
+    @State private var scheduledDate: Date
+    @State private var dayChoice: DayChoice
+    @State private var includesTime = false
+    @State private var notificationEnabled = false
+    @State private var category: ItemCategory = .uncategorized
+    @State private var tag: ItemTag = .todo
+    @State private var notificationTimings = [NotificationTimingOption()]
+    @State private var showsDetails = false
+
+    let onAdd: (QuickAddDraft) -> Void
+
+    init(initialDate: Date, onAdd: @escaping (QuickAddDraft) -> Void) {
+        let calendar = Calendar.current
+        let now = Date()
+        let initialDay = calendar.startOfDay(for: initialDate)
+        let hour = calendar.component(.hour, from: now)
+        let minute = calendar.component(.minute, from: now)
+        let initialScheduledDate = calendar.date(
+            bySettingHour: hour,
+            minute: minute,
+            second: 0,
+            of: initialDay
+        ) ?? initialDate
+
+        _scheduledDate = State(initialValue: initialScheduledDate)
+        _dayChoice = State(initialValue: DayChoice(date: initialDate))
+        self.onAdd = onAdd
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 18) {
+                    TextField("やることを入力", text: $title)
+                        .font(.title3.weight(.medium))
+                        .padding(.horizontal, 14)
+                        .frame(height: 56)
+                        .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
+                        .focused($isTitleFocused)
+                        .submitLabel(.done)
+
+                    HStack(spacing: 8) {
+                        optionChip("今日", isSelected: dayChoice == .today) {
+                            selectDay(Date(), choice: .today)
+                        }
+                        optionChip("明日", isSelected: dayChoice == .tomorrow) {
+                            let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Date()) ?? Date()
+                            selectDay(tomorrow, choice: .tomorrow)
+                        }
+                        optionChip("時間", systemImage: "clock", isSelected: includesTime) {
+                            includesTime.toggle()
+                            if !includesTime {
+                                notificationEnabled = false
+                            }
+                        }
+                        optionChip("通知", systemImage: "bell", isSelected: notificationEnabled) {
+                            notificationEnabled.toggle()
+                            if notificationEnabled {
+                                includesTime = true
+                            }
+                        }
+                    }
+
+                    if includesTime {
+                        DatePicker(
+                            "時間",
+                            selection: $scheduledDate,
+                            displayedComponents: .hourAndMinute
+                        )
+                        .datePickerStyle(.compact)
+                    }
+
+                    Button {
+                        submit()
+                    } label: {
+                        Text("追加")
+                            .font(.headline)
+                            .foregroundStyle(.white)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 54)
+                            .background(Color.button, in: RoundedRectangle(cornerRadius: 14))
+                    }
+                    .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .opacity(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.45 : 1)
+
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.2)) {
+                            showsDetails.toggle()
+                        }
+                    } label: {
+                        Label(
+                            showsDetails ? "詳細設定を閉じる" : "詳細設定",
+                            systemImage: showsDetails ? "chevron.up" : "slider.horizontal.3"
+                        )
+                        .font(.subheadline.weight(.medium))
+                    }
+                    .foregroundStyle(.secondary)
+
+                    if showsDetails {
+                        details
+                            .transition(.opacity.combined(with: .move(edge: .top)))
+                    }
+                }
+                .padding(20)
+            }
+            .navigationTitle("追加")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("閉じる") {
+                        dismiss()
+                    }
+                }
+            }
+            .onAppear {
+                isTitleFocused = true
+            }
+        }
+    }
+
+    private var details: some View {
+        VStack(spacing: 16) {
+            Picker("種類", selection: $tag) {
+                Text("Todo").tag(ItemTag.todo)
+                Text("予定").tag(ItemTag.plan)
+            }
+            .pickerStyle(.segmented)
+
+            DatePicker("日付", selection: $scheduledDate, displayedComponents: .date)
+                .onChange(of: scheduledDate) { _, _ in
+                    dayChoice = .selected
+                }
+
+            HStack {
+                Label("カテゴリー", systemImage: "tag")
+                Spacer()
+                Picker("カテゴリー", selection: $category) {
+                    ForEach(ItemCategory.allCases) { itemCategory in
+                        Text(itemCategory.title).tag(itemCategory)
+                    }
+                }
+                .labelsHidden()
+            }
+
+            if notificationEnabled {
+                NotificationTimingPicker(timings: $notificationTimings)
+            }
+        }
+        .padding(16)
+        .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    private func optionChip(
+        _ text: String,
+        systemImage: String? = nil,
+        isSelected: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                if let systemImage {
+                    Image(systemName: systemImage)
+                }
+                Text(text)
+            }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(isSelected ? Color.button : Color.secondary)
+            .frame(maxWidth: .infinity)
+            .frame(height: 44)
+            .background(
+                isSelected ? Color.button.opacity(0.14) : Color(uiColor: .secondarySystemBackground),
+                in: Capsule()
+            )
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func selectDay(_ date: Date, choice: DayChoice) {
+        let calendar = Calendar.current
+        let hour = calendar.component(.hour, from: scheduledDate)
+        let minute = calendar.component(.minute, from: scheduledDate)
+        scheduledDate = calendar.date(
+            bySettingHour: hour,
+            minute: minute,
+            second: 0,
+            of: date
+        ) ?? date
+        dayChoice = choice
+    }
+
+    private func submit() {
+        let trimmedTitle = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedTitle.isEmpty else { return }
+
+        let finalDate = includesTime
+            ? scheduledDate
+            : Calendar.current.startOfDay(for: scheduledDate)
+        onAdd(
+            QuickAddDraft(
+                title: trimmedTitle,
+                date: finalDate,
+                isAllDay: !includesTime,
+                tag: tag,
+                category: category,
+                notificationEnabled: notificationEnabled && includesTime,
+                notificationTimings: notificationTimings
+            )
+        )
+        dismiss()
+    }
+}
+
+private enum DayChoice {
+    case today
+    case tomorrow
+    case selected
+
+    init(date: Date) {
+        if Calendar.current.isDateInToday(date) {
+            self = .today
+        } else if Calendar.current.isDateInTomorrow(date) {
+            self = .tomorrow
+        } else {
+            self = .selected
+        }
+    }
+}
+
+private extension Calendar {
+    func startOfMonth(containing date: Date) -> Date {
+        self.date(from: dateComponents([.year, .month], from: date)) ?? startOfDay(for: date)
+    }
+}
+
+#Preview {
+    TodayView()
+        .modelContainer(for: Item.self, inMemory: true)
+}

@@ -10,6 +10,9 @@ import UserNotifications
 
 final class NotificationManager {
     static let shared = NotificationManager()
+    private let immediateNotificationGraceInterval: TimeInterval = 60
+    private let immediateNotificationDelay: TimeInterval = 1
+
     private init() {}
 
     // 通知許可
@@ -20,26 +23,36 @@ final class NotificationManager {
 
     // 通知スケジュール（Item用）
     func scheduleNotification(for item: Item) {
-        guard item.notificationEnabled else { return }
+        guard item.notificationEnabled, !item.isCompleted else { return }
         let notificationDates = item.notificationDates.isEmpty
             ? [item.notificationDate ?? item.date]
             : item.notificationDates
+        let now = Date()
 
-        for (index, notificationDate) in notificationDates.enumerated() where notificationDate > Date() {
+        for (index, notificationDate) in notificationDates.enumerated() {
             let content = UNMutableNotificationContent()
             content.title = "リマインダー"
             content.body = item.title
             content.sound = .default
 
-            let components = Calendar.current.dateComponents(
-                [.year, .month, .day, .hour, .minute],
-                from: notificationDate
-            )
-
-            let trigger = UNCalendarNotificationTrigger(
-                dateMatching: components,
-                repeats: false
-            )
+            let trigger: UNNotificationTrigger
+            if notificationDate > now {
+                let components = Calendar.current.dateComponents(
+                    [.year, .month, .day, .hour, .minute, .second],
+                    from: notificationDate
+                )
+                trigger = UNCalendarNotificationTrigger(
+                    dateMatching: components,
+                    repeats: false
+                )
+            } else if notificationDate >= now.addingTimeInterval(-immediateNotificationGraceInterval) {
+                trigger = UNTimeIntervalNotificationTrigger(
+                    timeInterval: immediateNotificationDelay,
+                    repeats: false
+                )
+            } else {
+                continue
+            }
 
             let request = UNNotificationRequest(
                 identifier: notificationIdentifier(for: item, index: index),
@@ -61,6 +74,8 @@ final class NotificationManager {
             .removePendingNotificationRequests(
                 withIdentifiers: identifiers
             )
+        UNUserNotificationCenter.current()
+            .removeDeliveredNotifications(withIdentifiers: identifiers)
     }
 
     private func notificationIdentifier(for item: Item, index: Int) -> String {

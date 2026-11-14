@@ -152,12 +152,13 @@ private struct MotikeepWidgetEntryView: View {
     }
 
     private var header: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: family == .systemSmall ? 4 : 6) {
             Image(systemName: mode == .goal ? "target" : "checkmark.circle.fill")
                 .foregroundStyle(Color.orange)
             Text(headerTitle)
-                .font(.headline)
+                .font(family == .systemSmall ? .subheadline.bold() : .headline)
                 .lineLimit(1)
+                .minimumScaleFactor(0.8)
             Spacer(minLength: 0)
             if mode != .goal {
                 Text("\(visibleItems.count)")
@@ -202,17 +203,34 @@ private struct MotikeepWidgetEntryView: View {
             Spacer(minLength: 0)
         } else {
             ForEach(Array(visibleItems.prefix(limit))) { item in
-                HStack(spacing: 7) {
-                    Circle()
-                        .fill(categoryColor(item.category))
-                        .frame(width: 7, height: 7)
-                    Text(item.title)
-                        .font(.subheadline)
-                        .lineLimit(1)
-                    Spacer(minLength: 4)
-                    Text(item.isAllDay ? "終日" : item.date.formatted(date: .omitted, time: .shortened))
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
+                if family == .systemSmall {
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 6) {
+                            Circle()
+                                .fill(categoryColor(item.category))
+                                .frame(width: 7, height: 7)
+                            Text(item.title)
+                                .font(.subheadline)
+                                .lineLimit(1)
+                        }
+                        Text(item.isAllDay ? "終日" : item.date.formatted(date: .omitted, time: .shortened))
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                            .padding(.leading, 13)
+                    }
+                } else {
+                    HStack(spacing: 7) {
+                        Circle()
+                            .fill(categoryColor(item.category))
+                            .frame(width: 7, height: 7)
+                        Text(item.title)
+                            .font(.subheadline)
+                            .lineLimit(1)
+                        Spacer(minLength: 4)
+                        Text(item.isAllDay ? "終日" : item.date.formatted(date: .omitted, time: .shortened))
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
                 }
             }
             Spacer(minLength: 0)
