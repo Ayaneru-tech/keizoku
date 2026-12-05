@@ -65,7 +65,7 @@ extension UIImage {
         
     var body: some View {
         TabView(selection: $selection) {
-            Tab("今日", systemImage: "calendar", value: .today) {
+            Tab("カレンダー", systemImage: "calendar", value: .today) {
                 TodayView {
                     isProfilePresented = true
                 }

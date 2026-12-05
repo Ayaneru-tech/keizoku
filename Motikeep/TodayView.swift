@@ -58,7 +58,7 @@ struct TodayView: View {
                 QuickAddSheet(initialDate: selectedDate) { draft in
                     addItem(from: draft)
                 }
-                .presentationDetents([.medium, .large])
+                .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
             }
         }
@@ -645,6 +645,8 @@ private struct QuickAddSheet: View {
                         }
                     }
 
+                    categorySelector
+
                     if includesTime {
                         DatePicker(
                             "時間",
@@ -676,8 +678,8 @@ private struct QuickAddSheet: View {
                         }
                     } label: {
                         Label(
-                            showsDetails ? "詳細設定を閉じる" : "詳細設定",
-                            systemImage: showsDetails ? "chevron.up" : "slider.horizontal.3"
+                            showsDetails ? "日付指定を閉じる" : "日付を指定する",
+                            systemImage: showsDetails ? "chevron.up" : "calendar"
                         )
                         .font(.subheadline.weight(.medium))
                     }
@@ -776,23 +778,61 @@ private struct QuickAddSheet: View {
         tag == .todo ? .button : .blue
     }
 
+    private var categorySelector: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label("カテゴリー", systemImage: "tag")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
+
+            LazyVGrid(
+                columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3),
+                spacing: 8
+            ) {
+                ForEach(ItemCategory.allCases) { itemCategory in
+                    categoryChip(itemCategory)
+                }
+            }
+        }
+    }
+
+    private func categoryChip(_ itemCategory: ItemCategory) -> some View {
+        let isSelected = category == itemCategory
+
+        return Button {
+            withAnimation(.easeInOut(duration: 0.15)) {
+                category = itemCategory
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Circle()
+                    .fill(itemCategory.color)
+                    .frame(width: 8, height: 8)
+                Text(itemCategory.title)
+            }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(isSelected ? itemCategory.color : Color.secondary)
+            .padding(.horizontal, 8)
+            .frame(maxWidth: .infinity)
+            .frame(height: 40)
+            .background(
+                isSelected ? itemCategory.color.opacity(0.13) : Color(uiColor: .secondarySystemBackground),
+                in: Capsule()
+            )
+            .overlay {
+                Capsule()
+                    .stroke(isSelected ? itemCategory.color : Color.clear, lineWidth: 2)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
     private var details: some View {
         VStack(spacing: 16) {
             DatePicker("日付", selection: $scheduledDate, displayedComponents: .date)
                 .onChange(of: scheduledDate) { _, _ in
                     dayChoice = .selected
                 }
-
-            HStack {
-                Label("カテゴリー", systemImage: "tag")
-                Spacer()
-                Picker("カテゴリー", selection: $category) {
-                    ForEach(ItemCategory.allCases) { itemCategory in
-                        Text(itemCategory.title).tag(itemCategory)
-                    }
-                }
-                .labelsHidden()
-            }
 
             if notificationEnabled {
                 NotificationTimingPicker(timings: $notificationTimings)
