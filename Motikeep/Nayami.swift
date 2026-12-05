@@ -7,7 +7,6 @@
 import SwiftUI
 import FirebaseFirestore
 import FirebaseAuth
-import UserNotifications
 
 /// 報告理由の種類
 enum ReportReason: String, CaseIterable {
@@ -112,8 +111,6 @@ class NayamiViewModel: ObservableObject {
     private var listener: ListenerRegistration?
     private var blockListener: ListenerRegistration?
     private var replyListeners: [String: ListenerRegistration] = [:]
-    private var isReceivingInitialNayamiSnapshot = true
-    private var initialReplySnapshotIDs: Set<String> = []
     
     /// ログイン中かどうか
     var isLoggedIn: Bool {
@@ -139,7 +136,6 @@ class NayamiViewModel: ObservableObject {
     /// Firestoreから悩み一覧をリアルタイム取得
     func fetchNayamiList() {
         listener?.remove()
-        isReceivingInitialNayamiSnapshot = true
 
         listener = db.collection("nayami")
             .order(by: "createdAt", descending: true)
@@ -152,21 +148,6 @@ class NayamiViewModel: ObservableObject {
                 
                 guard let self, let documents = snapshot?.documents else { return }
 
-                if !self.isReceivingInitialNayamiSnapshot {
-                    let newPosts = snapshot?.documentChanges
-                        .filter { $0.type == .added }
-                        .map { Mynayami(id: $0.document.documentID, data: $0.document.data()) }
-                        .filter { post in
-                            post.userId != self.currentUserId &&
-                            !self.blockedUserIds.contains(post.userId)
-                        } ?? []
-
-                    newPosts.forEach { post in
-                        self.notifyAboutNewNayami(post)
-                    }
-                }
-                self.isReceivingInitialNayamiSnapshot = false
-                
                 // ブロックしたユーザーの投稿を除外
                 let repliesByNayamiID = Dictionary(
                     uniqueKeysWithValues: self.nayamiList.map { ($0.id, $0.replies) }
@@ -188,7 +169,6 @@ class NayamiViewModel: ObservableObject {
                 removedNayamiIDs.forEach { nayamiID in
                     self.replyListeners[nayamiID]?.remove()
                     self.replyListeners[nayamiID] = nil
-                    self.initialReplySnapshotIDs.remove(nayamiID)
                 }
 
                 for nayami in self.nayamiList {
@@ -197,25 +177,9 @@ class NayamiViewModel: ObservableObject {
             }
     }
 
-    private func notifyAboutNewNayami(_ nayami: Mynayami) {
-        let content = UNMutableNotificationContent()
-        content.title = "悩み広場"
-        content.body = "新しい質問が投稿されました"
-        content.sound = .default
-
-        let request = UNNotificationRequest(
-            identifier: "nayami-\(nayami.id)",
-            content: content,
-            trigger: nil
-        )
-
-        UNUserNotificationCenter.current().add(request)
-    }
-    
     private func observeReplies(for nayami: Mynayami) {
         guard replyListeners[nayami.id] == nil else { return }
 
-        initialReplySnapshotIDs.insert(nayami.id)
         replyListeners[nayami.id] = db.collection("nayami").document(nayami.id).collection("replies")
             .order(by: "createdAt", descending: false)
             .addSnapshotListener { [weak self] snapshot, error in
@@ -230,40 +194,12 @@ class NayamiViewModel: ObservableObject {
                     NayamiReply(id: doc.documentID, data: doc.data())
                 }
 
-                if !self.initialReplySnapshotIDs.contains(nayami.id),
-                   nayami.userId == self.currentUserId {
-                    let hasReplyFromAnotherUser = snapshot?.documentChanges
-                        .filter { $0.type == .added }
-                        .map { NayamiReply(id: $0.document.documentID, data: $0.document.data()) }
-                        .contains { $0.userId != self.currentUserId } ?? false
-
-                    if hasReplyFromAnotherUser {
-                        self.notifyAboutNewReply(to: nayami)
-                    }
-                }
-                self.initialReplySnapshotIDs.remove(nayami.id)
-
                 if let index = self.nayamiList.firstIndex(where: { $0.id == nayami.id }) {
                     self.nayamiList[index].replies = replies
                 }
             }
     }
 
-    private func notifyAboutNewReply(to nayami: Mynayami) {
-        let content = UNMutableNotificationContent()
-        content.title = "悩み広場"
-        content.body = "返信がありました"
-        content.sound = .default
-
-        let request = UNNotificationRequest(
-            identifier: "nayami-reply-\(nayami.id)-\(UUID().uuidString)",
-            content: content,
-            trigger: nil
-        )
-
-        UNUserNotificationCenter.current().add(request)
-    }
-    
     /// 新しい悩みをFirestoreに追加
     func addNayami(_ text: String) {
         // ログインしていない場合はエラー
@@ -755,10 +691,6 @@ struct Nayami: View {
                 }
             } message: {
                 Text(viewModel.blockErrorMessage ?? "")
-            }
-            .onAppear {
-                UNUserNotificationCenter.current()
-                    .requestAuthorization(options: [.alert, .sound, .badge]) { _, _ in }
             }
         }
     }

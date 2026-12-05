@@ -13,6 +13,7 @@
 		4888944F2E63037F00EB3EBE /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = 4888944E2E63037F00EB3EBE /* FirebaseFirestore */; };
 		48DF6D6D2E49803A0060A913 /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = 48DF6D6C2E49803A0060A913 /* FirebaseAuth */; };
 		A10000000000000000000001 /* MotikeepWidgetExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A10000000000000000000002 /* MotikeepWidgetExtension.appex */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		A20000000000000000000001 /* FirebaseMessaging in Frameworks */ = {isa = PBXBuildFile; productRef = A20000000000000000000002 /* FirebaseMessaging */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -97,6 +98,7 @@
 				4888944D2E63037F00EB3EBE /* FirebaseDatabase in Frameworks */,
 				4888944F2E63037F00EB3EBE /* FirebaseFirestore in Frameworks */,
 				48DF6D6D2E49803A0060A913 /* FirebaseAuth in Frameworks */,
+				A20000000000000000000001 /* FirebaseMessaging in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -148,6 +150,7 @@
 				4888944A2E63037F00EB3EBE /* FirebaseCore */,
 				4888944C2E63037F00EB3EBE /* FirebaseDatabase */,
 				4888944E2E63037F00EB3EBE /* FirebaseFirestore */,
+				A20000000000000000000002 /* FirebaseMessaging */,
 			);
 			productName = "Keizoku SwiftUI";
 			productReference = 488894312E62FB7400EB3EBE /* Motikeep.app */;
@@ -187,6 +190,11 @@
 				TargetAttributes = {
 					484010852E45980700966BC3 = {
 						CreatedOnToolsVersion = 16.4;
+						SystemCapabilities = {
+							com.apple.Push = {
+								enabled = 1;
+							};
+						};
 					};
 					A1000000000000000000000C = {
 						CreatedOnToolsVersion = 16.4;
@@ -387,7 +395,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Motikeep/Motikeep.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 8;
 				DEVELOPMENT_TEAM = 5GA7QQTW2K;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -401,7 +409,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.4;
+				MARKETING_VERSION = 1.6;
 				PRODUCT_BUNDLE_IDENTIFIER = app.tanigawa.ayaneru.Motikeep;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -418,7 +426,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Motikeep/Motikeep.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 8;
 				DEVELOPMENT_TEAM = 5GA7QQTW2K;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -432,7 +440,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.4;
+				MARKETING_VERSION = 1.6;
 				PRODUCT_BUNDLE_IDENTIFIER = app.tanigawa.ayaneru.Motikeep;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -447,7 +455,7 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = Motikeep/MotikeepWidget/MotikeepWidget.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 8;
 				DEVELOPMENT_TEAM = 5GA7QQTW2K;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Motikeep/MotikeepWidget/Info.plist;
@@ -457,7 +465,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.4;
+				MARKETING_VERSION = 1.6;
 				PRODUCT_BUNDLE_IDENTIFIER = app.tanigawa.ayaneru.Motikeep.MotikeepWidget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -473,7 +481,7 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = Motikeep/MotikeepWidget/MotikeepWidget.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 8;
 				DEVELOPMENT_TEAM = 5GA7QQTW2K;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Motikeep/MotikeepWidget/Info.plist;
@@ -483,7 +491,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.4;
+				MARKETING_VERSION = 1.6;
 				PRODUCT_BUNDLE_IDENTIFIER = app.tanigawa.ayaneru.Motikeep.MotikeepWidget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -569,6 +577,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 48DF6D6B2E49803A0060A913 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
 			productName = FirebaseAuth;
+		};
+		A20000000000000000000002 /* FirebaseMessaging */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 48DF6D6B2E49803A0060A913 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseMessaging;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

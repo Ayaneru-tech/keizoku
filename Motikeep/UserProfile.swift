@@ -11,6 +11,7 @@ import SwiftData
 enum AnonymousProfileIcon {
     static let noIcon = ""
     static let defaultEmoji = noIcon
+    static let storageKey = "selectedAnonymousProfileIcon"
     static let choices = [noIcon, "🙂", "😊", "🐶", "🐱", "🐰", "🐼", "🐧", "❤️", "🥰", "🫧", "🐨", "🌷", "🍀", "🌙", "⭐️"]
 
     static func sanitized(_ emoji: String?) -> String {

@@ -7,7 +7,7 @@ struct UserView: View {
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \UserProfile.updatedAt, order: .reverse) private var profiles: [UserProfile]
 
-    @State private var selectedIcon = AnonymousProfileIcon.defaultEmoji
+    @AppStorage(AnonymousProfileIcon.storageKey) private var selectedIcon = AnonymousProfileIcon.defaultEmoji
     @State private var showIconPicker = false
     @State private var showLogoutAlert = false
     @State private var showLoginSheet = false
@@ -17,7 +17,6 @@ struct UserView: View {
     @State private var isDeletingAccount = false
     @State private var deleteErrorMessage = ""
     @State private var showBlockedUsersSheet = false
-    @State private var showWordboxSheet = false
     @State private var showTodoHistorySheet = false
     @State private var isLoggedIn = false
     @State private var userEmail = ""
@@ -80,22 +79,6 @@ struct UserView: View {
                 
                 // メニュー
                 VStack(spacing: 15) {
-                    Button {
-                        showWordboxSheet = true
-                    } label: {
-                        HStack {
-                            Image(systemName: "character.book.closed")
-                            Text("Wordbox")
-                            Spacer()
-                            Image(systemName: "chevron.right")
-                        }
-                        .foregroundColor(.button)
-                        .padding()
-                        .background(Color.button.opacity(0.1))
-                        .cornerRadius(10)
-                    }
-                    .padding(.horizontal)
-
                     Button {
                         showTodoHistorySheet = true
                     } label: {
@@ -228,9 +211,6 @@ struct UserView: View {
             .sheet(isPresented: $showBlockedUsersSheet) {
                 BlockedUsersView()
             }
-            .sheet(isPresented: $showWordboxSheet) {
-                MemoView()
-            }
             .sheet(isPresented: $showTodoHistorySheet) {
                 NavigationStack {
                     TodoHistoryView()
@@ -329,15 +309,19 @@ struct UserView: View {
     
     /// ログアウト処理
     func logout() {
-        do {
-            try Auth.auth().signOut()
-            isLoggedIn = false
-            userEmail = ""
-            username = ""
-            selectedIcon = AnonymousProfileIcon.defaultEmoji
-            print("ログアウト成功")
-        } catch {
-            print("ログアウト失敗: \(error.localizedDescription)")
+        RemoteNotificationManager.shared.unregisterCurrentDevice {
+            DispatchQueue.main.async {
+                do {
+                    try Auth.auth().signOut()
+                    isLoggedIn = false
+                    userEmail = ""
+                    username = ""
+                    selectedIcon = AnonymousProfileIcon.defaultEmoji
+                    print("ログアウト成功")
+                } catch {
+                    print("ログアウト失敗: \(error.localizedDescription)")
+                }
+            }
         }
     }
     
@@ -386,6 +370,7 @@ struct UserView: View {
         let userId = user.uid
         isDeletingAccount = true
         deleteErrorMessage = ""
+        RemoteNotificationManager.shared.unregisterCurrentDevice()
         
         let db = Firestore.firestore()
         

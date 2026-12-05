@@ -1,5 +1,7 @@
 import SwiftUI
 import SwiftData
+import FirebaseAuth
+import FirebaseFirestore
 
 struct TodayView: View {
     @Environment(\.modelContext) private var modelContext
@@ -9,6 +11,7 @@ struct TodayView: View {
     @State private var displayedMonth = Calendar.current.startOfMonth(containing: Date())
     @State private var goal = ""
     @State private var isQuickAddPresented = false
+    @AppStorage(AnonymousProfileIcon.storageKey) private var selectedProfileIcon = AnonymousProfileIcon.defaultEmoji
 
     private let goalKey = "Mokuhyo"
     var onProfileTap: () -> Void = { }
@@ -49,6 +52,7 @@ struct TodayView: View {
             .onAppear {
                 goal = UserDefaults.standard.string(forKey: goalKey) ?? ""
                 WidgetDataSync.save(goal: goal)
+                syncProfileIcon()
             }
             .sheet(isPresented: $isQuickAddPresented) {
                 QuickAddSheet(initialDate: selectedDate) { draft in
@@ -73,13 +77,32 @@ struct TodayView: View {
             Spacer()
 
             Button(action: onProfileTap) {
-                Image(systemName: "person.fill")
-                    .font(.title3)
-                    .foregroundStyle(Color.button)
-                    .frame(width: 44, height: 44)
-                    .background(Color.button.opacity(0.12), in: Circle())
+                Group {
+                    if selectedProfileIcon.isEmpty {
+                        Image(systemName: "person.fill")
+                            .font(.title3)
+                            .foregroundStyle(Color.button)
+                    } else {
+                        Text(selectedProfileIcon)
+                            .font(.system(size: 24))
+                    }
+                }
+                .frame(width: 44, height: 44)
+                .background(Color.button.opacity(0.12), in: Circle())
             }
             .accessibilityLabel("マイページを開く")
+        }
+    }
+
+    private func syncProfileIcon() {
+        guard let userID = Auth.auth().currentUser?.uid else {
+            selectedProfileIcon = AnonymousProfileIcon.defaultEmoji
+            return
+        }
+
+        Firestore.firestore().collection("users").document(userID).getDocument { document, _ in
+            guard let document, document.exists else { return }
+            selectedProfileIcon = AnonymousProfileIcon.sanitized(document.data()?["userIconEmoji"] as? String)
         }
     }
 
@@ -165,7 +188,7 @@ struct TodayView: View {
             }
             .padding(.horizontal, 18)
             .frame(height: 54)
-            .background(.background, in: Capsule())
+            .background(Color(uiColor: .systemBackground), in: Capsule())
             .overlay {
                 Capsule()
                     .stroke(Color.button.opacity(0.22), lineWidth: 1)
@@ -274,10 +297,18 @@ private struct MonthCalendarCard: View {
 
                 Spacer()
 
-                Text(Self.monthFormatter.string(from: displayedMonth))
-                    .font(.headline)
-
-                Spacer()
+                Button {
+                    moveToToday()
+                } label: {
+                    Text("今日")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Color.button)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(Color.button.opacity(0.12), in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("今日へ戻る")
 
                 Button {
                     changeMonth(by: 1)
@@ -288,6 +319,11 @@ private struct MonthCalendarCard: View {
                 .accessibilityLabel("次の月")
             }
             .foregroundStyle(.primary)
+            .overlay {
+                Text(Self.monthFormatter.string(from: displayedMonth))
+                    .font(.headline)
+                    .allowsHitTesting(false)
+            }
 
             HStack(spacing: 0) {
                 ForEach(Array(weekdaySymbols.enumerated()), id: \.offset) { index, symbol in
@@ -307,7 +343,7 @@ private struct MonthCalendarCard: View {
                         dayCell(date)
                     } else {
                         Color.clear
-                            .frame(height: 38)
+                            .frame(height: 50)
                     }
                 }
             }
@@ -320,12 +356,13 @@ private struct MonthCalendarCard: View {
             }
         }
         .padding(14)
-        .background(.background, in: RoundedRectangle(cornerRadius: 20))
+        .background(Color(uiColor: .systemBackground), in: RoundedRectangle(cornerRadius: 20))
         .shadow(color: .black.opacity(0.05), radius: 10, y: 3)
     }
 
     private func dayCell(_ date: Date) -> some View {
         let isSelected = calendar.isDate(date, inSameDayAs: selectedDate)
+        let isToday = calendar.isDateInToday(date)
         let dayItems = items.filter {
             Calendar.current.isDate($0.date, inSameDayAs: date) &&
             !($0.tag == .todo && $0.isCompleted)
@@ -337,9 +374,25 @@ private struct MonthCalendarCard: View {
             VStack(spacing: 3) {
                 Text("\(calendar.component(.day, from: date))")
                     .font(.subheadline.weight(isSelected ? .bold : .medium))
-                    .foregroundStyle(isSelected ? Color.white : dayTextColor(date))
+                    .foregroundStyle(
+                        isSelected ? Color.white : (isToday ? Color.button : dayTextColor(date))
+                    )
                     .frame(width: 30, height: 26)
-                    .background(isSelected ? Color.button : Color.clear, in: Circle())
+                    .background(
+                        isSelected
+                            ? Color.button
+                            : (isToday ? Color.button.opacity(0.12) : Color.clear),
+                        in: Circle()
+                    )
+                    .overlay {
+                        Circle()
+                            .stroke(
+                                isToday
+                                    ? (isSelected ? Color.white.opacity(0.9) : Color.button)
+                                    : Color.clear,
+                                lineWidth: 2
+                            )
+                    }
 
                 HStack(spacing: 2) {
                     ForEach(Array(dayItems.prefix(3)), id: \.id) { item in
@@ -349,13 +402,20 @@ private struct MonthCalendarCard: View {
                     }
                 }
                 .frame(height: 6)
+
+                Text(isToday ? "今日" : " ")
+                    .font(.system(size: 8, weight: .bold))
+                    .foregroundStyle(Color.button)
+                    .frame(height: 8)
             }
             .frame(maxWidth: .infinity)
-            .frame(height: 38)
+            .frame(height: 50)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Self.accessibilityDateFormatter.string(from: date))
+        .accessibilityLabel(
+            (isToday ? "今日、" : "") + Self.accessibilityDateFormatter.string(from: date)
+        )
         .accessibilityValue(dayItems.isEmpty ? "予定なし" : "予定\(dayItems.count)件")
     }
 
@@ -365,6 +425,12 @@ private struct MonthCalendarCard: View {
         }
         displayedMonth = calendar.startOfMonth(containing: newMonth)
         selectedDate = displayedMonth
+    }
+
+    private func moveToToday() {
+        let today = Calendar.current.startOfDay(for: Date())
+        displayedMonth = calendar.startOfMonth(containing: today)
+        selectedDate = today
     }
 
     private func markerColor(for item: Item) -> Color {
@@ -456,7 +522,7 @@ private struct AgendaRow: View {
         }
         .padding(.horizontal, 14)
         .frame(minHeight: 58)
-        .background(.background, in: RoundedRectangle(cornerRadius: 14))
+        .background(Color(uiColor: .systemBackground), in: RoundedRectangle(cornerRadius: 14))
         .overlay(alignment: .leading) {
             Capsule()
                 .fill(accentColor)
@@ -547,7 +613,9 @@ private struct QuickAddSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 18) {
-                    TextField("やることを入力", text: $title)
+                    typeSelector
+
+                    TextField(tag == .todo ? "やることを入力" : "予定のタイトルを入力", text: $title)
                         .font(.title3.weight(.medium))
                         .padding(.horizontal, 14)
                         .frame(height: 56)
@@ -589,12 +657,15 @@ private struct QuickAddSheet: View {
                     Button {
                         submit()
                     } label: {
-                        Text("追加")
+                        Label(
+                            tag == .todo ? "Todoを追加" : "予定を追加",
+                            systemImage: tag == .todo ? "checkmark.circle" : "calendar"
+                        )
                             .font(.headline)
                             .foregroundStyle(.white)
                             .frame(maxWidth: .infinity)
                             .frame(height: 54)
-                            .background(Color.button, in: RoundedRectangle(cornerRadius: 14))
+                            .background(typeAccentColor, in: RoundedRectangle(cornerRadius: 14))
                     }
                     .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .opacity(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.45 : 1)
@@ -619,7 +690,7 @@ private struct QuickAddSheet: View {
                 }
                 .padding(20)
             }
-            .navigationTitle("追加")
+            .navigationTitle(tag == .todo ? "Todoを追加" : "予定を追加")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -634,14 +705,79 @@ private struct QuickAddSheet: View {
         }
     }
 
+    private var typeSelector: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("追加する種類")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.secondary)
+
+            HStack(spacing: 10) {
+                typeButton(
+                    .todo,
+                    title: "Todo",
+                    description: "やること・タスク",
+                    systemImage: "checkmark.circle.fill"
+                )
+                typeButton(
+                    .plan,
+                    title: "予定",
+                    description: "約束・イベント",
+                    systemImage: "calendar"
+                )
+            }
+        }
+    }
+
+    private func typeButton(
+        _ itemTag: ItemTag,
+        title: String,
+        description: String,
+        systemImage: String
+    ) -> some View {
+        let isSelected = tag == itemTag
+        let accentColor: Color = itemTag == .todo ? .button : .blue
+
+        return Button {
+            withAnimation(.easeInOut(duration: 0.15)) {
+                tag = itemTag
+            }
+        } label: {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Image(systemName: systemImage)
+                    Text(title)
+                        .font(.headline)
+                    Spacer()
+                    if isSelected {
+                        Image(systemName: "checkmark.circle.fill")
+                    }
+                }
+                Text(description)
+                    .font(.caption)
+                    .foregroundStyle(isSelected ? accentColor : .secondary)
+            }
+            .foregroundStyle(isSelected ? accentColor : Color.primary)
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                isSelected ? accentColor.opacity(0.12) : Color(uiColor: .secondarySystemBackground),
+                in: RoundedRectangle(cornerRadius: 14)
+            )
+            .overlay {
+                RoundedRectangle(cornerRadius: 14)
+                    .stroke(isSelected ? accentColor : Color.clear, lineWidth: 2)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private var typeAccentColor: Color {
+        tag == .todo ? .button : .blue
+    }
+
     private var details: some View {
         VStack(spacing: 16) {
-            Picker("種類", selection: $tag) {
-                Text("Todo").tag(ItemTag.todo)
-                Text("予定").tag(ItemTag.plan)
-            }
-            .pickerStyle(.segmented)
-
             DatePicker("日付", selection: $scheduledDate, displayedComponents: .date)
                 .onChange(of: scheduledDate) { _, _ in
                     dayChoice = .selected

@@ -1,0 +1,5 @@
+match /users/{userId}/pushTokens/{installationId} {
+  allow read: if false;
+  allow create, update, delete: if request.auth != null
+    && request.auth.uid == userId;
+}

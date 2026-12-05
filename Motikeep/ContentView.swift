@@ -22,6 +22,7 @@ extension UIImage {
 
     struct ContentView: View {
         @State private var selection: MainTab = .today
+        @State private var isProfilePresented = false
 
         @Query(sort: \Item.date)
         private var widgetItems: [Item]
@@ -66,19 +67,30 @@ extension UIImage {
         TabView(selection: $selection) {
             Tab("今日", systemImage: "calendar", value: .today) {
                 TodayView {
-                    selection = .profile
+                    isProfilePresented = true
                 }
             }
             Tab("ひろば", systemImage: "person.2", value: .community) {
                 Nayami()
             }
-            Tab("マイ", systemImage: "person", value: .profile) {
-                UserView()
+            Tab("Wordbox", systemImage: "book.closed", value: .wordbox) {
+                MemoView()
             }
         }
         .accentColor(.button)
         .onChange(of: widgetSyncToken, initial: true) { _, _ in
             WidgetDataSync.save(items: widgetItems)
+        }
+        .onAppear {
+            if RemoteNotificationManager.shared.consumeCommunityNavigation() {
+                selection = .community
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .openCommunityFromRemoteNotification)) { _ in
+            selection = .community
+        }
+        .sheet(isPresented: $isProfilePresented) {
+            UserView()
         }
     }
         
@@ -88,7 +100,7 @@ extension UIImage {
 private enum MainTab: Hashable {
     case today
     case community
-    case profile
+    case wordbox
 }
 
 #Preview {
