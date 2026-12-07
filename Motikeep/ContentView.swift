@@ -27,6 +27,9 @@ extension UIImage {
         @Query(sort: \Item.date)
         private var widgetItems: [Item]
 
+        @Query(sort: \Memo.date, order: .reverse)
+        private var widgetMemos: [Memo]
+
         private var widgetSyncToken: String {
             widgetItems.map { item in
                 [
@@ -37,6 +40,17 @@ extension UIImage {
                     String(item.isAllDay),
                     item.tag.rawValue,
                     item.category.rawValue
+                ].joined(separator: "|")
+            }
+            .joined(separator: "\u{1F}")
+        }
+
+        private var memoSyncToken: String {
+            widgetMemos.map { memo in
+                [
+                    memo.title,
+                    memo.content,
+                    String(memo.date.timeIntervalSinceReferenceDate)
                 ].joined(separator: "|")
             }
             .joined(separator: "\u{1F}")
@@ -80,6 +94,9 @@ extension UIImage {
         .accentColor(.button)
         .onChange(of: widgetSyncToken, initial: true) { _, _ in
             WidgetDataSync.save(items: widgetItems)
+        }
+        .onChange(of: memoSyncToken, initial: true) { _, _ in
+            WidgetDataSync.save(memos: widgetMemos)
         }
         .onAppear {
             if RemoteNotificationManager.shared.consumeCommunityNavigation() {

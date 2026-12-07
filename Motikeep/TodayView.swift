@@ -348,10 +348,10 @@ private struct MonthCalendarCard: View {
                 }
             }
 
-            HStack(spacing: 14) {
-                legend(color: .button, text: "Todo")
-                legend(color: .blue, text: "予定")
-                legend(color: .mint, text: "健康")
+            HStack {
+                Label("点はカテゴリー色", systemImage: "tag")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
                 Spacer()
             }
         }
@@ -434,10 +434,7 @@ private struct MonthCalendarCard: View {
     }
 
     private func markerColor(for item: Item) -> Color {
-        if item.category == .health {
-            return .mint
-        }
-        return item.tag == .plan ? .blue : .button
+        item.category.color
     }
 
     private func dayTextColor(_ date: Date) -> Color {
@@ -453,17 +450,6 @@ private struct MonthCalendarCard: View {
         case 0: return .red
         case 6: return .blue
         default: return .secondary
-        }
-    }
-
-    private func legend(color: Color, text: String) -> some View {
-        HStack(spacing: 4) {
-            Circle()
-                .fill(color)
-                .frame(width: 6, height: 6)
-            Text(text)
-                .font(.caption2)
-                .foregroundStyle(.secondary)
         }
     }
 
@@ -486,8 +472,36 @@ private struct AgendaRow: View {
     let item: Item
     let onToggle: () -> Void
     let onDelete: () -> Void
+    @State private var swipeOffset: CGFloat = 0
+
+    private let deleteActionWidth: CGFloat = 80
 
     var body: some View {
+        ZStack(alignment: .trailing) {
+            Button(role: .destructive, action: onDelete) {
+                Label("削除", systemImage: "trash")
+                    .labelStyle(.titleAndIcon)
+                    .font(.subheadline.weight(.semibold))
+            }
+            .frame(width: deleteActionWidth)
+            .frame(maxHeight: .infinity)
+            .background(.red)
+            .foregroundStyle(.white)
+
+            rowContent
+                .offset(x: swipeOffset)
+                .gesture(swipeGesture)
+        }
+        .frame(minHeight: 58)
+        .clipShape(RoundedRectangle(cornerRadius: 14))
+        .contextMenu {
+            Button(role: .destructive, action: onDelete) {
+                Label("削除", systemImage: "trash")
+            }
+        }
+    }
+
+    private var rowContent: some View {
         HStack(spacing: 12) {
             Button(action: onToggle) {
                 Image(systemName: leadingIcon)
@@ -519,9 +533,10 @@ private struct AgendaRow: View {
                     .font(.caption)
                     .foregroundStyle(Color.button)
             }
+
         }
         .padding(.horizontal, 14)
-        .frame(minHeight: 58)
+        .frame(maxWidth: .infinity, minHeight: 58, alignment: .leading)
         .background(Color(uiColor: .systemBackground), in: RoundedRectangle(cornerRadius: 14))
         .overlay(alignment: .leading) {
             Capsule()
@@ -529,11 +544,28 @@ private struct AgendaRow: View {
                 .frame(width: 4)
                 .padding(.vertical, 8)
         }
-        .contextMenu {
-            Button(role: .destructive, action: onDelete) {
-                Label("削除", systemImage: "trash")
+    }
+
+    private var swipeGesture: some Gesture {
+        DragGesture(minimumDistance: 12)
+            .onChanged { value in
+                guard abs(value.translation.width) > abs(value.translation.height) else { return }
+
+                let startingOffset = swipeOffset == -deleteActionWidth ? -deleteActionWidth : 0
+                swipeOffset = min(
+                    0,
+                    max(-deleteActionWidth, startingOffset + value.translation.width)
+                )
             }
-        }
+            .onEnded { value in
+                guard abs(value.translation.width) > abs(value.translation.height) else { return }
+
+                withAnimation(.easeOut(duration: 0.2)) {
+                    swipeOffset = value.translation.width < -(deleteActionWidth / 2)
+                        ? -deleteActionWidth
+                        : 0
+                }
+            }
     }
 
     private var leadingIcon: String {
@@ -551,10 +583,7 @@ private struct AgendaRow: View {
     }
 
     private var accentColor: Color {
-        if item.category == .health {
-            return .mint
-        }
-        return item.tag == .plan ? .blue : .button
+        item.category.color
     }
 
     private static let timeFormatter: DateFormatter = {
@@ -585,6 +614,7 @@ private struct QuickAddSheet: View {
     @State private var includesTime = false
     @State private var notificationEnabled = false
     @State private var category: ItemCategory = .uncategorized
+    @State private var isCategoryManuallySelected = false
     @State private var tag: ItemTag = .todo
     @State private var notificationTimings = [NotificationTimingOption()]
     @State private var showsDetails = false
@@ -622,6 +652,9 @@ private struct QuickAddSheet: View {
                         .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
                         .focused($isTitleFocused)
                         .submitLabel(.done)
+                        .onChange(of: title) { _, newTitle in
+                            updateCategoryFromTitle(newTitle)
+                        }
 
                     HStack(spacing: 8) {
                         optionChip("今日", isSelected: dayChoice == .today) {
@@ -780,8 +813,24 @@ private struct QuickAddSheet: View {
 
     private var categorySelector: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label("カテゴリー", systemImage: "tag")
-                .font(.subheadline.weight(.semibold))
+            HStack {
+                Label("カテゴリー", systemImage: "tag")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
+
+                Spacer()
+
+                if isCategoryManuallySelected {
+                    Button("自動判定に戻す") {
+                        isCategoryManuallySelected = false
+                        updateCategoryFromTitle(title)
+                    }
+                    .font(.caption)
+                }
+            }
+
+            Text(categoryStatusText)
+                .font(.caption)
                 .foregroundStyle(.secondary)
 
             LazyVGrid(
@@ -801,6 +850,7 @@ private struct QuickAddSheet: View {
         return Button {
             withAnimation(.easeInOut(duration: 0.15)) {
                 category = itemCategory
+                isCategoryManuallySelected = true
             }
         } label: {
             HStack(spacing: 6) {
@@ -878,6 +928,23 @@ private struct QuickAddSheet: View {
             of: date
         ) ?? date
         dayChoice = choice
+    }
+
+    private var categoryStatusText: String {
+        if isCategoryManuallySelected {
+            return "手動で設定中"
+        }
+
+        if category == .uncategorized {
+            return "自動判定できないため、必要なら選択してください"
+        }
+
+        return "入力内容から自動判定"
+    }
+
+    private func updateCategoryFromTitle(_ title: String) {
+        guard !isCategoryManuallySelected else { return }
+        category = ItemCategory.inferred(from: title) ?? .uncategorized
     }
 
     private func submit() {

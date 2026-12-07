@@ -20,6 +20,7 @@ struct PlanView: View {
     @State private var newTitle: String = ""
     @State private var newDate: Date
     @State private var newCategory: ItemCategory = .uncategorized
+    @State private var isCategoryManuallySelected = false
     @State private var newIsAllDay = false
     @State private var newNotificationEnabled: Bool = true
     @State private var newNotificationTimings = [NotificationTimingOption()]
@@ -44,6 +45,9 @@ struct PlanView: View {
                 TextField("予定を入力", text: $newTitle)
                     .textFieldStyle(.roundedBorder)
                     .padding(.horizontal)
+                    .onChange(of: newTitle) { _, newValue in
+                        updateCategoryFromTitle(newValue)
+                    }
 
                 HStack {
                     Image(systemName: "calendar")
@@ -79,7 +83,13 @@ struct PlanView: View {
                         .foregroundStyle(Color.button)
                     Text("カテゴリー")
                     Spacer()
-                    Picker("", selection: $newCategory) {
+                    Picker("", selection: Binding(
+                        get: { newCategory },
+                        set: {
+                            newCategory = $0
+                            isCategoryManuallySelected = true
+                        }
+                    )) {
                         ForEach(ItemCategory.allCases) { category in
                             Text(category.title).tag(category)
                         }
@@ -197,9 +207,15 @@ struct PlanView: View {
         newTitle = ""
         newDate = selectedDate
         newCategory = .uncategorized
+        isCategoryManuallySelected = false
         newIsAllDay = false
         newNotificationEnabled = true
         newNotificationTimings = [NotificationTimingOption()]
+    }
+
+    private func updateCategoryFromTitle(_ title: String) {
+        guard !isCategoryManuallySelected else { return }
+        newCategory = ItemCategory.inferred(from: title) ?? .uncategorized
     }
 
     func deletePlan(at offsets: IndexSet) {

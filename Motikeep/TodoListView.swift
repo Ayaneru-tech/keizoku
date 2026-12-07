@@ -6,6 +6,7 @@ struct TodoListView: View {
     @State private var newTitle: String = ""
     @State private var newDate: Date = Date()
     @State private var newCategory: ItemCategory = .uncategorized
+    @State private var isCategoryManuallySelected = false
     @State private var newNotificationEnabled: Bool = true
     @State private var newNotificationTimings = [NotificationTimingOption()]
     
@@ -28,6 +29,9 @@ struct TodoListView: View {
                     TextField("Todoを入力", text: $newTitle)
                         .textFieldStyle(.roundedBorder)
                         .padding(.horizontal)
+                        .onChange(of: newTitle) { _, newValue in
+                            updateCategoryFromTitle(newValue)
+                        }
                     
                     DatePicker(
                         selection: $newDate,
@@ -47,7 +51,13 @@ struct TodoListView: View {
                             .foregroundStyle(Color.button)
                         Text("カテゴリー")
                         Spacer()
-                        Picker("", selection: $newCategory) {
+                        Picker("", selection: Binding(
+                            get: { newCategory },
+                            set: {
+                                newCategory = $0
+                                isCategoryManuallySelected = true
+                            }
+                        )) {
                             ForEach(ItemCategory.allCases) { category in
                                 Text(category.title).tag(category)
                             }
@@ -157,7 +167,13 @@ struct TodoListView: View {
             newTitle = ""
             newDate = Date()
             newCategory = .uncategorized
+            isCategoryManuallySelected = false
             newNotificationTimings = [NotificationTimingOption()]
+        }
+
+        func updateCategoryFromTitle(_ title: String) {
+            guard !isCategoryManuallySelected else { return }
+            newCategory = ItemCategory.inferred(from: title) ?? .uncategorized
         }
         
         func deleteTodo(at offsets: IndexSet) {

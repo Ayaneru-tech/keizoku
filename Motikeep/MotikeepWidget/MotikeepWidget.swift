@@ -1,10 +1,10 @@
-import AppIntents
 import SwiftUI
 import WidgetKit
 
 private enum WidgetConstants {
     static let appGroupIdentifier = "group.app.tanigawa.ayaneru.Motikeep"
     static let snapshotKey = "MotikeepWidgetSnapshot"
+    static let wordboxSnapshotKey = "MotikeepWordboxSnapshot"
     static let kind = "MotikeepTodayWidget"
 }
 
@@ -24,43 +24,34 @@ private struct WidgetSnapshot: Codable {
     static let empty = WidgetSnapshot(goal: "", items: [])
 }
 
-enum WidgetDisplayMode: String, AppEnum {
-    case overview
-    case goal
-    case todo
-    case schedule
-
-    static let typeDisplayRepresentation = TypeDisplayRepresentation(name: "表示内容")
-    static let caseDisplayRepresentations: [WidgetDisplayMode: DisplayRepresentation] = [
-        .overview: "目標と今日のTodo",
-        .goal: "目標のみ",
-        .todo: "今日のTodoのみ",
-        .schedule: "今日の予定・Todo"
-    ]
-}
-
-struct MotikeepWidgetConfigurationIntent: WidgetConfigurationIntent {
-    static let title: LocalizedStringResource = "Motikeepの表示設定"
-    static let description = IntentDescription("ウィジェットに表示する内容を選びます。")
-
-    @Parameter(title: "表示内容", default: .overview)
-    var displayMode: WidgetDisplayMode
+private struct WidgetMemoSnapshot: Codable, Identifiable {
+    let id: UUID
+    let title: String
+    let content: String
+    let date: Date
 }
 
 private struct MotikeepWidgetEntry: TimelineEntry {
     let date: Date
-    let configuration: MotikeepWidgetConfigurationIntent
     let snapshot: WidgetSnapshot
+    let wordboxMemo: WidgetMemoSnapshot?
 }
 
-private struct MotikeepWidgetProvider: AppIntentTimelineProvider {
+private struct MotikeepWidgetProvider: TimelineProvider {
     func placeholder(in context: Context) -> MotikeepWidgetEntry {
         MotikeepWidgetEntry(
             date: .now,
-            configuration: MotikeepWidgetConfigurationIntent(),
             snapshot: WidgetSnapshot(
                 goal: "毎日少しずつ続ける",
                 items: [
+                    WidgetItemSnapshot(
+                        id: UUID(),
+                        title: "歯医者の予定",
+                        date: .now,
+                        isAllDay: false,
+                        tag: "plan",
+                        category: "privateLife"
+                    ),
                     WidgetItemSnapshot(
                         id: UUID(),
                         title: "今日のTodoを確認",
@@ -70,29 +61,49 @@ private struct MotikeepWidgetProvider: AppIntentTimelineProvider {
                         category: "uncategorized"
                     )
                 ]
+            ),
+            wordboxMemo: WidgetMemoSnapshot(
+                id: UUID(),
+                title: "今日の言葉",
+                content: "毎日少しずつ続ける",
+                date: .now
             )
         )
     }
 
-    func snapshot(
-        for configuration: MotikeepWidgetConfigurationIntent,
-        in context: Context
-    ) async -> MotikeepWidgetEntry {
-        MotikeepWidgetEntry(date: .now, configuration: configuration, snapshot: loadSnapshot())
+    func getSnapshot(in context: Context, completion: @escaping (MotikeepWidgetEntry) -> Void) {
+        completion(MotikeepWidgetEntry(
+            date: .now,
+            snapshot: loadSnapshot(),
+            wordboxMemo: loadWordboxMemos().randomElement()
+        ))
     }
 
-    func timeline(
-        for configuration: MotikeepWidgetConfigurationIntent,
-        in context: Context
-    ) async -> Timeline<MotikeepWidgetEntry> {
+    func getTimeline(in context: Context, completion: @escaping (Timeline<MotikeepWidgetEntry>) -> Void) {
         let now = Date.now
-        let entry = MotikeepWidgetEntry(date: now, configuration: configuration, snapshot: loadSnapshot())
-        let nextMidnight = Calendar.autoupdatingCurrent.nextDate(
-            after: now,
-            matching: DateComponents(hour: 0, minute: 0),
-            matchingPolicy: .nextTime
-        ) ?? now.addingTimeInterval(3_600)
-        return Timeline(entries: [entry], policy: .after(nextMidnight))
+        let snapshot = loadSnapshot()
+        let memos = loadWordboxMemos()
+        let calendar = Calendar.autoupdatingCurrent
+        let currentHour = calendar.dateInterval(of: .hour, for: now)?.start ?? now
+        var previousMemoID: UUID?
+
+        let entries: [MotikeepWidgetEntry] = (0...24).compactMap { offset in
+            let date: Date
+            if offset == 0 {
+                date = now
+            } else {
+                date = calendar.date(byAdding: .hour, value: offset, to: currentHour) ?? now
+            }
+
+            let candidates = memos.filter { $0.id != previousMemoID }
+            let memo = (candidates.isEmpty ? memos : candidates).randomElement()
+            previousMemoID = memo?.id
+
+            return MotikeepWidgetEntry(date: date, snapshot: snapshot, wordboxMemo: memo)
+        }
+
+        let nextRefresh = calendar.date(byAdding: .hour, value: 25, to: currentHour) ?? now.addingTimeInterval(86_400)
+        completion(Timeline(entries: entries, policy: .after(nextRefresh)))
     }
 
     private func loadSnapshot() -> WidgetSnapshot {
@@ -103,16 +114,19 @@ private struct MotikeepWidgetProvider: AppIntentTimelineProvider {
         }
         return snapshot
     }
+
+    private func loadWordboxMemos() -> [WidgetMemoSnapshot] {
+        guard let defaults = UserDefaults(suiteName: WidgetConstants.appGroupIdentifier),
+              let data = defaults.data(forKey: WidgetConstants.wordboxSnapshotKey),
+              let memos = try? JSONDecoder().decode([WidgetMemoSnapshot].self, from: data) else {
+            return []
+        }
+        return memos
+    }
 }
 
 private struct MotikeepWidgetEntryView: View {
-    @Environment(\.widgetFamily) private var family
-
     let entry: MotikeepWidgetEntry
-
-    private var mode: WidgetDisplayMode {
-        entry.configuration.displayMode
-    }
 
     private var todaysItems: [WidgetItemSnapshot] {
         entry.snapshot.items.filter { item in
@@ -120,30 +134,47 @@ private struct MotikeepWidgetEntryView: View {
         }
     }
 
-    private var visibleItems: [WidgetItemSnapshot] {
-        switch mode {
-        case .todo, .overview:
-            todaysItems.filter { $0.tag == "todo" }
-        case .schedule:
-            todaysItems
-        case .goal:
-            []
-        }
+    private var schedules: [WidgetItemSnapshot] {
+        todaysItems.filter { $0.tag == "plan" }
+    }
+
+    private var todos: [WidgetItemSnapshot] {
+        todaysItems.filter { $0.tag == "todo" }
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             header
+            goalView
+            Divider()
+            HStack(alignment: .top, spacing: 16) {
+                HStack(alignment: .top, spacing: 12) {
+                    itemSection(
+                        title: "予定",
+                        systemImage: "calendar",
+                        items: schedules,
+                        tint: .purple,
+                        showsTime: true,
+                        limit: 2
+                    )
+                    .frame(maxWidth: .infinity, alignment: .leading)
 
-            switch mode {
-            case .goal:
-                goalView
-            case .overview:
-                goalView
+                    itemSection(
+                        title: "Todo",
+                        systemImage: "checkmark.circle",
+                        items: todos,
+                        tint: .green,
+                        showsTime: false,
+                        limit: 2
+                    )
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
                 Divider()
-                itemList(limit: family == .systemSmall ? 1 : 2)
-            case .todo, .schedule:
-                itemList(limit: family == .systemSmall ? 2 : 4)
+
+                wordboxView
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .containerBackground(for: .widget) {
@@ -152,116 +183,117 @@ private struct MotikeepWidgetEntryView: View {
     }
 
     private var header: some View {
-        HStack(spacing: family == .systemSmall ? 4 : 6) {
-            Image(systemName: mode == .goal ? "target" : "checkmark.circle.fill")
+        HStack(spacing: 8) {
+            Image(systemName: "book.closed.fill")
                 .foregroundStyle(Color.orange)
-            Text(headerTitle)
-                .font(family == .systemSmall ? .subheadline.bold() : .headline)
+            Text("Motikeep")
+                .font(.headline.bold())
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
             Spacer(minLength: 0)
-            if mode != .goal {
-                Text("\(visibleItems.count)")
-                    .font(.caption.bold())
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 3)
-                    .background(Color.orange, in: Capsule())
-            }
         }
     }
 
-    private var headerTitle: String {
-        switch mode {
-        case .goal: "目標"
-        case .overview: "Motikeep"
-        case .todo: "今日のTodo"
-        case .schedule: "今日の予定"
+    private var wordboxView: some View {
+        Group {
+            if let memo = entry.wordboxMemo {
+                VStack(alignment: .leading, spacing: 2) {
+                    Label("言葉", systemImage: "book.closed.fill")
+                        .font(.caption2.bold())
+                        .foregroundStyle(.orange)
+
+                    if !memo.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        Text(memo.title)
+                            .font(.caption.bold())
+                            .lineLimit(2)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+
+                    if !memo.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        Text(memo.content)
+                            .font(.caption)
+                            .lineLimit(5)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            } else {
+                Label("Wordboxに言葉を追加", systemImage: "book.closed")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
         }
     }
 
     private var goalView: some View {
-        Group {
-            if entry.snapshot.goal.isEmpty {
-                Label("アプリで目標を入力", systemImage: "square.and.pencil")
-                    .foregroundStyle(.secondary)
-            } else {
-                Text(entry.snapshot.goal)
-                    .font(mode == .goal ? .title3.bold() : .subheadline.bold())
-                    .lineLimit(mode == .goal ? 4 : 2)
-            }
+        VStack(alignment: .leading, spacing: 2) {
+            Label("目標", systemImage: "target")
+                .font(.caption.bold())
+                .foregroundStyle(.orange)
+            Text(entry.snapshot.goal.isEmpty ? "目標を設定してください" : entry.snapshot.goal)
+                .font(.subheadline.bold())
+                .lineLimit(2)
         }
     }
 
     @ViewBuilder
-    private func itemList(limit: Int) -> some View {
-        if visibleItems.isEmpty {
-            Spacer(minLength: 0)
-            Label("今日の項目はありません", systemImage: "checkmark")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-            Spacer(minLength: 0)
-        } else {
-            ForEach(Array(visibleItems.prefix(limit))) { item in
-                if family == .systemSmall {
-                    VStack(alignment: .leading, spacing: 2) {
-                        HStack(spacing: 6) {
-                            Circle()
-                                .fill(categoryColor(item.category))
-                                .frame(width: 7, height: 7)
-                            Text(item.title)
-                                .font(.subheadline)
-                                .lineLimit(1)
-                        }
-                        Text(item.isAllDay ? "終日" : item.date.formatted(date: .omitted, time: .shortened))
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                            .padding(.leading, 13)
-                    }
-                } else {
-                    HStack(spacing: 7) {
+    private func itemSection(
+        title: String,
+        systemImage: String,
+        items: [WidgetItemSnapshot],
+        tint: Color,
+        showsTime: Bool,
+        limit: Int
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Label(title, systemImage: systemImage)
+                .font(.caption.bold())
+                .foregroundStyle(tint)
+
+            if items.isEmpty {
+                Text("なし")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            } else {
+                ForEach(Array(items.prefix(limit))) { item in
+                    HStack(spacing: 4) {
                         Circle()
-                            .fill(categoryColor(item.category))
-                            .frame(width: 7, height: 7)
+                            .fill(tint)
+                            .frame(width: 6, height: 6)
                         Text(item.title)
-                            .font(.subheadline)
-                            .lineLimit(1)
-                        Spacer(minLength: 4)
-                        Text(item.isAllDay ? "終日" : item.date.formatted(date: .omitted, time: .shortened))
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
+                            .font(.caption)
+                            .lineLimit(2)
+                        Spacer(minLength: 2)
+                        if showsTime {
+                            Text(item.isAllDay ? "終日" : item.date.formatted(date: .omitted, time: .shortened))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
                     }
                 }
+
+                if items.count > limit {
+                    Text("ほか\(items.count - limit)件")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
-            Spacer(minLength: 0)
         }
     }
 
-    private func categoryColor(_ category: String) -> Color {
-        switch category {
-        case "work": .indigo
-        case "study": .blue
-        case "privateLife": .purple
-        case "health": .green
-        case "shopping": .pink
-        case "other": .teal
-        default: .gray
-        }
-    }
 }
 
 struct MotikeepTodayWidget: Widget {
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(
+        StaticConfiguration(
             kind: WidgetConstants.kind,
-            intent: MotikeepWidgetConfigurationIntent.self,
             provider: MotikeepWidgetProvider()
         ) { entry in
             MotikeepWidgetEntryView(entry: entry)
         }
         .configurationDisplayName("Motikeep")
-        .description("目標や今日のTodoを確認できます。")
-        .supportedFamilies([.systemSmall, .systemMedium])
+        .description("目標・予定・Todo・Wordboxの言葉を確認できます。")
+        .supportedFamilies([.systemMedium])
     }
 }
 

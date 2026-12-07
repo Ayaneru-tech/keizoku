@@ -17,9 +17,17 @@ struct WidgetSnapshot: Codable {
     static let empty = WidgetSnapshot(goal: "", items: [])
 }
 
+struct WidgetMemoSnapshot: Codable {
+    let id: UUID
+    let title: String
+    let content: String
+    let date: Date
+}
+
 enum WidgetDataSync {
     static let appGroupIdentifier = "group.app.tanigawa.ayaneru.Motikeep"
     static let snapshotKey = "MotikeepWidgetSnapshot"
+    static let wordboxSnapshotKey = "MotikeepWordboxSnapshot"
     static let widgetKind = "MotikeepTodayWidget"
 
     static func save(items: [Item]) {
@@ -44,6 +52,28 @@ enum WidgetDataSync {
         updateSnapshot { snapshot in
             snapshot.goal = goal.trimmingCharacters(in: .whitespacesAndNewlines)
         }
+    }
+
+    static func save(memos: [Memo]) {
+        guard let defaults = UserDefaults(suiteName: appGroupIdentifier) else { return }
+
+        let snapshots = memos
+            .filter {
+                !$0.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+                !$0.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            }
+            .map {
+                WidgetMemoSnapshot(
+                    id: UUID(),
+                    title: $0.title,
+                    content: $0.content,
+                    date: $0.date
+                )
+            }
+
+        guard let data = try? JSONEncoder().encode(snapshots) else { return }
+        defaults.set(data, forKey: wordboxSnapshotKey)
+        WidgetCenter.shared.reloadTimelines(ofKind: widgetKind)
     }
 
     private static func updateSnapshot(_ update: (inout WidgetSnapshot) -> Void) {
