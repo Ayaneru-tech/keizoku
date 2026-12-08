@@ -184,6 +184,8 @@ async function sendNotification(
       data: content.data,
       apns: {
         headers: {
+          "apns-push-type": "alert",
+          "apns-priority": "10",
           "apns-collapse-id": collapseID,
         },
         payload: {

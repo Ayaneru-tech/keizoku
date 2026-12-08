@@ -14,8 +14,8 @@ struct CalendarView: UIViewRepresentable {
     // 日付選択時のコールバック
     var onDateSelected: ((Date) -> Void)?
 
-    // 予定が登録されている日付（時刻は比較対象にしない）
-    var planDates: Set<Date>
+    // Todoまたは予定が登録されている日付（時刻は比較対象にしない）
+    var itemDates: Set<Date>
     
     func makeUIView(context: Context) -> FSCalendar {
         let fsCalendar = FSCalendar()
@@ -41,8 +41,8 @@ struct CalendarView: UIViewRepresentable {
         fsCalendar.appearance.todayColor = .clear
         fsCalendar.appearance.titleTodayColor = .orange
 
-        // 予定がある日を示す印
-        fsCalendar.appearance.eventDefaultColor = .systemOrange
+        // Todoまたは予定がある日を示す印
+        fsCalendar.appearance.eventDefaultColor = .systemBlue
         
         // 選択時の見た目
         fsCalendar.appearance.selectionColor = UIColor.button.withAlphaComponent(0.4)
@@ -63,13 +63,13 @@ struct CalendarView: UIViewRepresentable {
     func updateUIView(_ uiView: FSCalendar, context: Context) {
         // コールバックを最新に更新
         context.coordinator.onDateSelected = onDateSelected
-        context.coordinator.updatePlanDates(planDates)
+        context.coordinator.updateItemDates(itemDates)
         uiView.reloadData()
     }
     
     // ✅ Coordinator を作成（delegateの処理を書く場所）
     func makeCoordinator() -> Coordinator {
-        return Coordinator(onDateSelected: onDateSelected, planDates: planDates)
+        return Coordinator(onDateSelected: onDateSelected, itemDates: itemDates)
     }
     
     class Coordinator: NSObject, FSCalendarDelegate, FSCalendarDelegateAppearance, FSCalendarDataSource {
@@ -77,14 +77,14 @@ struct CalendarView: UIViewRepresentable {
         private var firstDayOfMonth: Date?
         private var lastDayOfMonth: Date?
         var onDateSelected: ((Date) -> Void)?
-        private var planDates: Set<Date>
+        private var itemDates: Set<Date>
         
         /// 日本の祝日リスト（年ごとに更新が必要）
         private var holidays: Set<String> = []
         
-        init(onDateSelected: ((Date) -> Void)?, planDates: Set<Date>) {
+        init(onDateSelected: ((Date) -> Void)?, itemDates: Set<Date>) {
             self.onDateSelected = onDateSelected
-            self.planDates = Self.normalizedDates(planDates)
+            self.itemDates = Self.normalizedDates(itemDates)
             super.init()
             
             // 初期値は今月にしておく
@@ -100,8 +100,8 @@ struct CalendarView: UIViewRepresentable {
             setupHolidays()
         }
 
-        func updatePlanDates(_ dates: Set<Date>) {
-            planDates = Self.normalizedDates(dates)
+        func updateItemDates(_ dates: Set<Date>) {
+            itemDates = Self.normalizedDates(dates)
         }
 
         private static func normalizedDates(_ dates: Set<Date>) -> Set<Date> {
@@ -232,9 +232,9 @@ struct CalendarView: UIViewRepresentable {
             onDateSelected?(date)
         }
 
-        // 予定がある日だけ、日付の下にイベント印を一つ表示する
+        // Todoまたは予定がある日だけ、日付の下に青いイベント印を一つ表示する
         func calendar(_ calendar: FSCalendar, numberOfEventsFor date: Date) -> Int {
-            planDates.contains(Calendar.current.startOfDay(for: date)) ? 1 : 0
+            itemDates.contains(Calendar.current.startOfDay(for: date)) ? 1 : 0
         }
     }
     
@@ -277,18 +277,18 @@ struct CalendarView: UIViewRepresentable {
 // CalendarViewをラップして再描画を防ぐ
 struct CalendarWrapper: View, Equatable {
     var onDateSelected: ((Date) -> Void)?
-    var planDates: Set<Date>
-    
+    var itemDates: Set<Date>
+
     static func == (lhs: CalendarWrapper, rhs: CalendarWrapper) -> Bool {
-        lhs.planDates == rhs.planDates
+        lhs.itemDates == rhs.itemDates
     }
-    
+
     var body: some View {
-        CalendarView(onDateSelected: onDateSelected, planDates: planDates)
+        CalendarView(onDateSelected: onDateSelected, itemDates: itemDates)
     }
 }
 
 #Preview {
-    CalendarWrapper(onDateSelected: nil, planDates: [])
+    CalendarWrapper(onDateSelected: nil, itemDates: [])
         .frame(height: 400)
 }

@@ -208,14 +208,6 @@ private struct MotikeepWidgetEntryView: View {
                             .lineLimit(2)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-
-                    if !memo.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        Text(memo.content)
-                            .font(.caption)
-                            .lineLimit(5)
-                            .multilineTextAlignment(.leading)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
                 }
             } else {
                 Label("Wordboxに言葉を追加", systemImage: "book.closed")

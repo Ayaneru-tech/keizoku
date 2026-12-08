@@ -15,7 +15,6 @@ final class RemoteNotificationManager: NSObject, MessagingDelegate {
 
     private let installationIDKey = "RemoteNotificationInstallationID"
     private var hasStarted = false
-    private var latestFCMToken: String?
     private var shouldOpenCommunity = false
 
     private override init() {
@@ -31,7 +30,6 @@ final class RemoteNotificationManager: NSObject, MessagingDelegate {
             guard let self else { return }
 
             if user == nil {
-                self.latestFCMToken = nil
                 Messaging.messaging().deleteToken { _ in }
             } else {
                 self.activateForCurrentUser()
@@ -43,7 +41,9 @@ final class RemoteNotificationManager: NSObject, MessagingDelegate {
         guard Auth.auth().currentUser != nil else { return }
 
         let center = UNUserNotificationCenter.current()
-        center.getNotificationSettings { settings in
+        center.getNotificationSettings { [weak self] settings in
+            guard let self else { return }
+
             switch settings.authorizationStatus {
             case .notDetermined:
                 center.requestAuthorization(options: [.alert, .sound, .badge]) { granted, error in
@@ -62,18 +62,23 @@ final class RemoteNotificationManager: NSObject, MessagingDelegate {
                 break
             }
         }
+    }
 
-        if let latestFCMToken {
-            save(token: latestFCMToken)
-        } else {
-            Messaging.messaging().token { [weak self] token, error in
-                if let error {
-                    print("FCMトークンの取得に失敗: \(error.localizedDescription)")
-                    return
-                }
-                guard let token else { return }
-                self?.updateFCMToken(token)
+    func didRegisterForRemoteNotifications(deviceToken: Data) {
+        Messaging.messaging().apnsToken = deviceToken
+        refreshFCMToken()
+    }
+
+    private func refreshFCMToken() {
+        guard Auth.auth().currentUser != nil else { return }
+
+        Messaging.messaging().token { [weak self] token, error in
+            if let error {
+                print("FCMトークンの取得に失敗: \(error.localizedDescription)")
+                return
             }
+            guard let token else { return }
+            self?.updateFCMToken(token)
         }
     }
 
@@ -83,7 +88,6 @@ final class RemoteNotificationManager: NSObject, MessagingDelegate {
     }
 
     func updateFCMToken(_ token: String) {
-        latestFCMToken = token
         save(token: token)
     }
 
@@ -97,7 +101,6 @@ final class RemoteNotificationManager: NSObject, MessagingDelegate {
             if let error {
                 print("プッシュ通知トークンの削除に失敗: \(error.localizedDescription)")
             }
-            self.latestFCMToken = nil
             Messaging.messaging().deleteToken { tokenError in
                 if let tokenError {
                     print("FCMトークンの無効化に失敗: \(tokenError.localizedDescription)")

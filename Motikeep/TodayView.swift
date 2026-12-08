@@ -349,7 +349,7 @@ private struct MonthCalendarCard: View {
             }
 
             HStack {
-                Label("点はカテゴリー色", systemImage: "tag")
+                Label("点はTodoまたは予定がある日", systemImage: "circle.fill")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                 Spacer()
@@ -394,10 +394,10 @@ private struct MonthCalendarCard: View {
                             )
                     }
 
-                HStack(spacing: 2) {
-                    ForEach(Array(dayItems.prefix(3)), id: \.id) { item in
+                HStack {
+                    if !dayItems.isEmpty {
                         Circle()
-                            .fill(markerColor(for: item))
+                            .fill(Color.blue)
                             .frame(width: 5, height: 5)
                     }
                 }
@@ -431,10 +431,6 @@ private struct MonthCalendarCard: View {
         let today = Calendar.current.startOfDay(for: Date())
         displayedMonth = calendar.startOfMonth(containing: today)
         selectedDate = today
-    }
-
-    private func markerColor(for item: Item) -> Color {
-        item.category.color
     }
 
     private func dayTextColor(_ date: Date) -> Color {

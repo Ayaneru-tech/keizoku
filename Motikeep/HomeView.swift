@@ -30,12 +30,12 @@ struct HomeView: View {
         }
     }
 
-    // カレンダー上で予定印を表示する日付
-    var planDates: Set<Date> {
+    // カレンダー上でTodoまたは予定の印を表示する日付
+    var itemDates: Set<Date> {
         let calendar = Calendar.current
         return Set(
             items
-                .filter { $0.tag == .plan }
+                .filter { $0.tag == .todo || $0.tag == .plan }
                 .map { calendar.startOfDay(for: $0.date) }
         )
     }
@@ -67,7 +67,7 @@ struct HomeView: View {
                 
                 CalendarWrapper(onDateSelected: { date in
                     selectedDate = date
-                }, planDates: planDates)
+                }, itemDates: itemDates)
                 .equatable()
                 .frame(height: 340)
                 
