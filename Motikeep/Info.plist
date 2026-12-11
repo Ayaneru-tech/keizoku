@@ -14,5 +14,7 @@
 	<string>$(FIREBASE_STORAGE_BUCKET)</string>
 	<key>UIUserInterfaceStyle</key>
 	<string>Light</string>
+	<key>NSCameraUsageDescription</key>
+	<string>AR空間で言葉のかけらを見つけるためにカメラを使用します。</string>
 </dict>
 </plist>

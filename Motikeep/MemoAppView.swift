@@ -30,6 +30,7 @@ struct MemoView: View {
     
     @Namespace private var bookTransition
     @State private var selectedMemo: Memo? = nil
+    @State private var isARPresented = false
     
     @State private var inputTitle: String = ""
     @State private var inputContent: String = ""
@@ -64,10 +65,21 @@ struct MemoView: View {
                 }
                 .navigationTitle("Wordbox")
                 .toolbar {
-                    Button(action: addMemo) {
-                        Image(systemName: "plus.app.fill")
-                            .font(.title2)
-                            .foregroundStyle(.button)
+                    ToolbarItemGroup(placement: .topBarTrailing) {
+                        Button {
+                            isARPresented = true
+                        } label: {
+                            Image(systemName: "arkit")
+                                .font(.title2)
+                                .foregroundStyle(.button)
+                        }
+                        .accessibilityLabel("言葉のかけらを探す")
+
+                        Button(action: addMemo) {
+                            Image(systemName: "plus.app.fill")
+                                .font(.title2)
+                                .foregroundStyle(.button)
+                        }
                     }
                 }
                 .overlay {
@@ -122,6 +134,9 @@ struct MemoView: View {
                     .padding(20).padding(.top, 40)
                 }
             }
+        }
+        .sheet(isPresented: $isARPresented) {
+            WordFragmentARSourceView()
         }
     }
     
