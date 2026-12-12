@@ -88,7 +88,7 @@ extension UIImage {
                 Nayami()
             }
             Tab("Wordbox", systemImage: "book.closed", value: .wordbox) {
-                MemoView()
+                MemoView(opensAROnAppear: true)
             }
         }
         .accentColor(.button)

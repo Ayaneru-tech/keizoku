@@ -12,7 +12,7 @@ struct WordFragment: Identifiable, Hashable {
 enum WordFragmentFactory {
     static func make(from posts: [Mynayami]) -> [WordFragment] {
         let sourceTexts = posts.flatMap { post in
-            post.replies.map(\.text) + [post.text]
+            post.replies.map(\.text)
         }
 
         var usedTexts = Set<String>()
@@ -26,11 +26,7 @@ enum WordFragmentFactory {
             return Array(fragments.prefix(8))
         }
 
-        return [
-            WordFragment(id: "demo-1", text: "ゆっくりでいい", isDemo: true),
-            WordFragment(id: "demo-2", text: "また始められる", isDemo: true),
-            WordFragment(id: "demo-3", text: "今日できたことを大切に", isDemo: true)
-        ]
+        return []
     }
 
     private static func extract(from text: String) -> String? {
@@ -39,17 +35,21 @@ enum WordFragmentFactory {
             .filter { !$0.isEmpty }
             .joined(separator: " ")
 
-        let separators: Set<Character> = ["。", ".", "!", "！", "?", "？", "\n"]
-        let sentence = normalized
+        let separators: Set<Character> = ["。", ".", "!", "！", "?", "？", "、", ",", "，"]
+        let phrase = normalized
             .split(whereSeparator: separators.contains)
             .map(String.init)
             .first { candidate in
                 let count = candidate.count
-                return (4...32).contains(count)
+                return (4...16).contains(count)
             }
 
-        guard let sentence else { return nil }
-        return sentence.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let phrase {
+            return phrase.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+
+        guard normalized.count >= 4 else { return nil }
+        return String(normalized.prefix(16)).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
 
@@ -99,8 +99,8 @@ struct WordFragmentARScreen: View {
                 .padding(.horizontal)
                 .padding(.top, 8)
 
-                if fragments.contains(where: \.isDemo) {
-                    Text("悩み広場の言葉がまだないため、体験用の言葉を表示しています")
+                if fragments.isEmpty {
+                    Text("拾える返信がまだありません")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .padding(.horizontal)
@@ -202,7 +202,7 @@ private struct WordFragmentARView: UIViewRepresentable {
     }
 
     func updateUIView(_ arView: ARView, context: Context) {
-        context.coordinator.fragments = fragments
+        context.coordinator.updateFragments(fragments)
     }
 
     static func dismantleUIView(_ arView: ARView, coordinator: Coordinator) {
@@ -225,6 +225,25 @@ private struct WordFragmentARView: UIViewRepresentable {
         init(fragments: [WordFragment], onPick: @escaping (WordFragment) -> Void) {
             self.fragments = fragments
             self.onPick = onPick
+        }
+
+        func updateFragments(_ fragments: [WordFragment]) {
+            self.fragments = fragments
+
+            guard let fragmentAnchor else { return }
+
+            let fragmentIDs = Set(fragments.map(\.id))
+            for fragmentID in placedFragmentIDs.subtracting(fragmentIDs) {
+                fragmentEntities[fragmentID]?.removeFromParent()
+                fragmentEntities[fragmentID] = nil
+                basePositions[fragmentID] = nil
+                fallPhases[fragmentID] = nil
+                placedFragmentIDs.remove(fragmentID)
+            }
+
+            for (index, fragment) in fragments.enumerated() where !placedFragmentIDs.contains(fragment.id) {
+                addFragment(fragment, index: index, to: fragmentAnchor)
+            }
         }
 
         func startSession() {
@@ -295,15 +314,21 @@ private struct WordFragmentARView: UIViewRepresentable {
             fragmentAnchor = anchor
             rainStartTime = startTime
 
-            for (index, fragment) in fragments.enumerated() where !placedFragmentIDs.contains(fragment.id) {
-                let fragmentEntity = makeFragmentEntity(fragment, index: index)
-                anchor.addChild(fragmentEntity)
-
-                placedFragmentIDs.insert(fragment.id)
-                fragmentEntities[fragment.id] = fragmentEntity
-                basePositions[fragment.id] = fragmentEntity.position
-                fallPhases[fragment.id] = Float(index % 3) * 0.12
+            for (index, fragment) in fragments.enumerated() {
+                addFragment(fragment, index: index, to: anchor)
             }
+        }
+
+        private func addFragment(_ fragment: WordFragment, index: Int, to anchor: AnchorEntity) {
+            guard !placedFragmentIDs.contains(fragment.id) else { return }
+
+            let fragmentEntity = makeFragmentEntity(fragment, index: index)
+            anchor.addChild(fragmentEntity)
+
+            placedFragmentIDs.insert(fragment.id)
+            fragmentEntities[fragment.id] = fragmentEntity
+            basePositions[fragment.id] = fragmentEntity.position
+            fallPhases[fragment.id] = Float(index % 3) * 0.12
         }
 
         private func makeFragmentEntity(_ fragment: WordFragment, index: Int) -> Entity {

@@ -685,6 +685,15 @@ private struct QuickAddSheet: View {
                         .datePickerStyle(.compact)
                     }
 
+                    if notificationEnabled {
+                        NotificationTimingPicker(timings: $notificationTimings)
+                            .padding(16)
+                            .background(
+                                Color(uiColor: .secondarySystemBackground),
+                                in: RoundedRectangle(cornerRadius: 16)
+                            )
+                    }
+
                     Button {
                         submit()
                     } label: {
@@ -879,10 +888,6 @@ private struct QuickAddSheet: View {
                 .onChange(of: scheduledDate) { _, _ in
                     dayChoice = .selected
                 }
-
-            if notificationEnabled {
-                NotificationTimingPicker(timings: $notificationTimings)
-            }
         }
         .padding(16)
         .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))

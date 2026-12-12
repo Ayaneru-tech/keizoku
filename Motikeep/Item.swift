@@ -354,7 +354,9 @@ final class Item: Codable, Identifiable {
         self.completedAt = completedAt
         self.notificationEnabled = notificationEnabled
         self.notificationDate = notificationDate
-        self.notificationDates = notificationDates
+        self.notificationDates = Array(
+            notificationDates.prefix(NotificationTimingOption.maximumCount)
+        )
         self.isAllDay = isAllDay
         self.tag = tag
         self.category = category
@@ -386,7 +388,10 @@ final class Item: Codable, Identifiable {
         completedAt = try container.decodeIfPresent(Date.self, forKey: .completedAt)
         notificationEnabled = try container.decode(Bool.self, forKey: .notificationEnabled)
         notificationDate = try container.decodeIfPresent(Date.self, forKey: .notificationDate)
-        notificationDates = try container.decodeIfPresent([Date].self, forKey: .notificationDates) ?? []
+        notificationDates = Array(
+            (try container.decodeIfPresent([Date].self, forKey: .notificationDates) ?? [])
+                .prefix(NotificationTimingOption.maximumCount)
+        )
         isAllDay = try container.decodeIfPresent(Bool.self, forKey: .isAllDay) ?? false
         tag = try container.decode(ItemTag.self, forKey: .tag)
         category = try container.decodeIfPresent(ItemCategory.self, forKey: .category) ?? .uncategorized

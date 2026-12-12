@@ -27,6 +27,7 @@ class Memo {
 struct MemoView: View {
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \Memo.date, order: .reverse) private var memos: [Memo]
+    let opensAROnAppear: Bool
     
     @Namespace private var bookTransition
     @State private var selectedMemo: Memo? = nil
@@ -36,6 +37,10 @@ struct MemoView: View {
     @State private var inputContent: String = ""
     
     let columns = [GridItem(.flexible()), GridItem(.flexible())]
+
+    init(opensAROnAppear: Bool = false) {
+        self.opensAROnAppear = opensAROnAppear
+    }
     
     var body: some View {
         ZStack {
@@ -137,6 +142,11 @@ struct MemoView: View {
         }
         .sheet(isPresented: $isARPresented) {
             WordFragmentARSourceView()
+        }
+        .onAppear {
+            if opensAROnAppear {
+                isARPresented = true
+            }
         }
     }
     

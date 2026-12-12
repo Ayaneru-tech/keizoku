@@ -24,9 +24,12 @@ final class NotificationManager {
     // 通知スケジュール（Item用）
     func scheduleNotification(for item: Item) {
         guard item.notificationEnabled, !item.isCompleted else { return }
-        let notificationDates = item.notificationDates.isEmpty
+        let storedNotificationDates = item.notificationDates.isEmpty
             ? [item.notificationDate ?? item.date]
             : item.notificationDates
+        let notificationDates = Array(
+            storedNotificationDates.prefix(NotificationTimingOption.maximumCount)
+        )
         let now = Date()
 
         for (index, notificationDate) in notificationDates.enumerated() {
@@ -102,6 +105,8 @@ enum NotificationTimingUnit: String, CaseIterable, Identifiable {
 }
 
 struct NotificationTimingOption: Identifiable {
+    static let maximumCount = 5
+
     let id = UUID()
     var value = 0
     var unit: NotificationTimingUnit = .minutes
@@ -163,12 +168,27 @@ struct NotificationTimingPicker: View {
                 .pickerStyle(.menu)
             }
 
-            Button {
-                timings.append(NotificationTimingOption())
-            } label: {
-                Label("通知を追加", systemImage: "plus")
+            HStack {
+                Text("\(timings.count)/\(NotificationTimingOption.maximumCount)件")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                Spacer()
+
+                if timings.count < NotificationTimingOption.maximumCount {
+                    Button {
+                        guard timings.count < NotificationTimingOption.maximumCount else { return }
+                        timings.append(NotificationTimingOption())
+                    } label: {
+                        Label("通知を追加", systemImage: "plus")
+                    }
+                    .font(.subheadline)
+                } else {
+                    Text("最大5件まで")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
             }
-            .font(.subheadline)
         }
     }
 
