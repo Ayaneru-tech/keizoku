@@ -15,6 +15,7 @@ final class RemoteNotificationManager: NSObject, MessagingDelegate {
 
     private let installationIDKey = "RemoteNotificationInstallationID"
     private var hasStarted = false
+    private var latestFCMToken: String?
     private var shouldOpenCommunity = false
 
     private override init() {
@@ -30,6 +31,7 @@ final class RemoteNotificationManager: NSObject, MessagingDelegate {
             guard let self else { return }
 
             if user == nil {
+                self.latestFCMToken = nil
                 Messaging.messaging().deleteToken { _ in }
             } else {
                 self.activateForCurrentUser()
@@ -62,6 +64,11 @@ final class RemoteNotificationManager: NSObject, MessagingDelegate {
                 break
             }
         }
+
+        if let latestFCMToken {
+            save(token: latestFCMToken)
+        }
+        refreshFCMToken()
     }
 
     func didRegisterForRemoteNotifications(deviceToken: Data) {
@@ -88,11 +95,13 @@ final class RemoteNotificationManager: NSObject, MessagingDelegate {
     }
 
     func updateFCMToken(_ token: String) {
+        latestFCMToken = token
         save(token: token)
     }
 
     func unregisterCurrentDevice(completion: @escaping () -> Void = {}) {
         guard let userID = Auth.auth().currentUser?.uid else {
+            latestFCMToken = nil
             Messaging.messaging().deleteToken { _ in completion() }
             return
         }
@@ -101,6 +110,7 @@ final class RemoteNotificationManager: NSObject, MessagingDelegate {
             if let error {
                 print("プッシュ通知トークンの削除に失敗: \(error.localizedDescription)")
             }
+            self.latestFCMToken = nil
             Messaging.messaging().deleteToken { tokenError in
                 if let tokenError {
                     print("FCMトークンの無効化に失敗: \(tokenError.localizedDescription)")
