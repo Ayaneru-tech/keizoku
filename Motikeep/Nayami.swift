@@ -5,6 +5,7 @@
 //  Created by Ayane  Tanigawa on 2025/08/09.
 //
 import SwiftUI
+import UIKit
 import FirebaseFirestore
 import FirebaseAuth
 
@@ -578,12 +579,12 @@ struct Nayami: View {
                                             .font(.caption)
                                             .foregroundColor(.gray)
                                     }
-                                    
+
                                     // 投稿本文
                                     Text(nayami.text)
                                         .font(.body)
                                         .fixedSize(horizontal: false, vertical: true)
-                                    
+
                                     // 返信数
                                     if !nayami.replies.isEmpty {
                                         HStack(spacing: 4) {
@@ -738,12 +739,14 @@ private func formatRelativeTime(_ date: Date) -> String {
 struct NayamiDetailView: View {
     let nayamiID: String
     @ObservedObject var NayamiviewModel: NayamiViewModel
+    @Environment(\.modelContext) private var modelContext
     @State private var replyText: String = ""
     @State private var showConfirmReplyAlert = false
     @State private var showConfirmDeleteAlert = false
     @State private var replyToDelete: NayamiReply?
     @State private var reportTargetReply: ReportReplyItem?
     @State private var showReportSuccessAlert = false
+    @State private var showSavedWordboxAlert = false
     @Environment(\.presentationMode) var presentationMode
     
     // viewModelから最新の悩みを取得
@@ -764,10 +767,23 @@ struct NayamiDetailView: View {
                     .background(Color.gray.opacity(0.1))
                     .cornerRadius(8)
                 
-                if let date = nayami?.createdAt {
-                    Text(formatDate(date))
-                        .font(.caption)
-                        .foregroundColor(.gray)
+                HStack {
+                    if let date = nayami?.createdAt {
+                        Text(formatDate(date))
+                            .font(.caption)
+                            .foregroundColor(.gray)
+                    }
+
+                    Spacer()
+
+                    if let text = nayami?.text, !text.isEmpty {
+                        Button {
+                            saveToWordbox(text: text, source: "質問・相談")
+                        } label: {
+                            Label("カードに保存", systemImage: "rectangle.stack.badge.plus")
+                                .font(.caption)
+                        }
+                    }
                 }
             }
             .padding()
@@ -805,13 +821,16 @@ struct NayamiDetailView: View {
                     List(replies) { reply in
                         VStack(alignment: .leading, spacing: 5) {
                             HStack(alignment: .top) {
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text(reply.text)
-                                .font(.body)
-                            
-                            Text(formatDate(reply.createdAt))
-                                .font(.caption)
-                                .foregroundColor(.gray)
+                                VStack(alignment: .leading, spacing: 5) {
+                                    SelectableReplyText(text: reply.text) { selectedText in
+                                        saveToWordbox(text: selectedText, source: "返信")
+                                    }
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .accessibilityLabel(reply.text)
+                                    .accessibilityHint("本文を長押しして範囲選択すると、編集メニューからWordboxに保存できます")
+                                    Text(formatDate(reply.createdAt))
+                                        .font(.caption)
+                                        .foregroundColor(.gray)
                                 }
                                 
                                 Spacer()
@@ -884,6 +903,11 @@ struct NayamiDetailView: View {
         } message: {
             Text("削除すると返信も全て削除されます")
         }
+        .alert("Wordboxに保存しました", isPresented: $showSavedWordboxAlert) {
+            Button("OK", role: .cancel) { }
+        } message: {
+            Text("Wordboxにカードを追加しました")
+        }
         .alert("この返信を削除しますか？", isPresented: Binding(
             get: { replyToDelete != nil },
             set: { isPresented in
@@ -935,6 +959,80 @@ struct NayamiDetailView: View {
         formatter.timeStyle = .short
         formatter.locale = Locale(identifier: "ja_JP")
         return formatter.string(from: date)
+    }
+
+    private func saveToWordbox(text: String, source: String) {
+        let normalizedText = text
+            .replacingOccurrences(of: "\r\n", with: "\n")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+
+        guard !normalizedText.isEmpty else { return }
+
+        let titleText = normalizedText
+            .components(separatedBy: .whitespacesAndNewlines)
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
+        let title = titleText.count > 24
+            ? String(titleText.prefix(24)) + "…"
+            : titleText
+        let memo = Memo(title: title, content: source + "\n\n" + normalizedText)
+        modelContext.insert(memo)
+        try? modelContext.save()
+        showSavedWordboxAlert = true
+    }
+}
+
+private struct SelectableReplyText: UIViewRepresentable {
+    let text: String
+    let onWordboxAdd: (String) -> Void
+
+    func makeUIView(context: Context) -> WordboxTextView {
+        let textView = WordboxTextView()
+        textView.text = text
+        textView.onWordboxAdd = onWordboxAdd
+        textView.isEditable = false
+        textView.isSelectable = true
+        textView.isScrollEnabled = false
+        textView.backgroundColor = .clear
+        textView.textColor = .label
+        textView.font = UIFont.preferredFont(forTextStyle: .body)
+        textView.textContainerInset = .zero
+        textView.textContainer.lineFragmentPadding = 0
+        return textView
+    }
+
+    func updateUIView(_ uiView: WordboxTextView, context: Context) {
+        if uiView.text != text {
+            uiView.text = text
+        }
+        uiView.onWordboxAdd = onWordboxAdd
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, uiView: WordboxTextView, context: Context) -> CGSize? {
+        guard let width = proposal.width, width > 0 else { return nil }
+        return uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude))
+    }
+}
+
+private final class WordboxTextView: UITextView {
+    var onWordboxAdd: ((String) -> Void)?
+
+    override func editMenu(for textRange: UITextRange, suggestedActions: [UIMenuElement]) -> UIMenu? {
+        guard
+            let selectedText = text(in: textRange),
+            !selectedText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        else {
+            return UIMenu(children: suggestedActions)
+        }
+
+        let addAction = UIAction(
+            title: "Wordboxに保存",
+            image: UIImage(systemName: "rectangle.stack.badge.plus")
+        ) { [weak self] _ in
+            self?.onWordboxAdd?(selectedText)
+        }
+
+        return UIMenu(children: [addAction] + suggestedActions)
     }
 }
 

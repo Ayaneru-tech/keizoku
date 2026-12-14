@@ -6,6 +6,7 @@ struct TodoListView: View {
     @State private var newTitle: String = ""
     @State private var newDate: Date = Date()
     @State private var newCategory: ItemCategory = .uncategorized
+    @AppStorage("lastTodoCustomCategory") private var newCustomCategory = ""
     @State private var isCategoryManuallySelected = false
     @State private var newNotificationEnabled: Bool = true
     @State private var newNotificationTimings = [NotificationTimingOption()]
@@ -67,6 +68,12 @@ struct TodoListView: View {
                         .tint(.primary)
                     }
                     .padding(.horizontal)
+
+                    if newCategory == .other {
+                        TextField("カテゴリー名を入力", text: $newCustomCategory)
+                            .textFieldStyle(.roundedBorder)
+                            .padding(.horizontal)
+                    }
                     
                     Toggle(
                         isOn: $newNotificationEnabled,
@@ -115,7 +122,7 @@ struct TodoListView: View {
                                         .font(.caption)
                                         .foregroundColor(.gray)
 
-                                    categoryLabel(item.category)
+                                    categoryLabel(item)
                                 }
                             }
                         }
@@ -154,7 +161,12 @@ struct TodoListView: View {
                 notificationDate: notificationDates.first,
                 notificationDates: notificationDates,
                 tag: .todo,
-                category: newCategory
+                category: newCategory,
+                customCategory: newCategory == .other
+                    ? newCustomCategory.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        ? nil
+                        : newCustomCategory.trimmingCharacters(in: .whitespacesAndNewlines)
+                    : nil
             )
             
             modelContext.insert(item)
@@ -197,13 +209,13 @@ struct TodoListView: View {
             return f.string(from: date)
         }
 
-        func categoryLabel(_ category: ItemCategory) -> some View {
-            Text(category.title)
+        func categoryLabel(_ item: Item) -> some View {
+            Text(item.categoryTitle)
                 .font(.caption2)
-                .foregroundStyle(category.color)
+                .foregroundStyle(item.category.color)
                 .padding(.horizontal, 6)
                 .padding(.vertical, 2)
-                .background(category.color.opacity(0.15), in: Capsule())
+                .background(item.category.color.opacity(0.15), in: Capsule())
         }
 }
 
@@ -260,7 +272,7 @@ struct TodoHistoryView: View {
                                         .font(.caption)
                                         .foregroundColor(.secondary)
 
-                                    categoryLabel(item.category)
+                                    categoryLabel(item)
                                 }
                             }
                         }
@@ -307,13 +319,13 @@ struct TodoHistoryView: View {
         return formatter.string(from: date)
     }
 
-    private func categoryLabel(_ category: ItemCategory) -> some View {
-        Text(category.title)
+    private func categoryLabel(_ item: Item) -> some View {
+        Text(item.categoryTitle)
             .font(.caption2)
-            .foregroundStyle(category.color)
+            .foregroundStyle(item.category.color)
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
-            .background(category.color.opacity(0.15), in: Capsule())
+            .background(item.category.color.opacity(0.15), in: Capsule())
     }
 }
 

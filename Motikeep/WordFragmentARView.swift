@@ -6,59 +6,210 @@ import QuartzCore
 struct WordFragment: Identifiable, Hashable {
     let id: String
     let text: String
-    let isDemo: Bool
+    let rarity: WordRarity
+}
+
+enum WordRarity: String, CaseIterable, Hashable {
+    case common = "ふつう"
+    case uncommon = "珍しい"
+    case rare = "レア"
+    case epic = "超レア"
+    case legendary = "伝説"
+
+    var color: Color {
+        switch self {
+        case .common: return .gray
+        case .uncommon: return .mint
+        case .rare: return .cyan
+        case .epic: return .purple
+        case .legendary: return .yellow
+        }
+    }
+
+    var uiColor: UIColor {
+        switch self {
+        case .common: return .white
+        case .uncommon: return .systemMint
+        case .rare: return .systemCyan
+        case .epic: return .systemPurple
+        case .legendary: return .systemYellow
+        }
+    }
+
+    var particleRadius: Float {
+        switch self {
+        case .common: return 0.017
+        case .uncommon: return 0.019
+        case .rare: return 0.022
+        case .epic: return 0.026
+        case .legendary: return 0.031
+        }
+    }
+
+    var lightIntensity: Float {
+        switch self {
+        case .common: return 700
+        case .uncommon: return 900
+        case .rare: return 1100
+        case .epic: return 1350
+        case .legendary: return 1700
+        }
+    }
 }
 
 enum WordFragmentFactory {
-    static func make(from posts: [Mynayami]) -> [WordFragment] {
-        let sourceTexts = posts.flatMap { post in
-            post.replies.map(\.text)
-        }
+    private static let curatedWords = [
+        "まずは一歩踏み出そう。",
+        "誰かに相談してみよう",
+        "やってみなければわからない。",
+        "勇気は小さな一歩から。",
+        "挑戦することに意味がある。",
+        "完璧じゃなくても始めていい。",
+        "不安があっても進んでいい。",
+        "できることから始めよう。",
+        "迷いながらでも前に進める。",
+        "自分で限界を決めなくていい。",
+        "自分を信じて。",
+        "あなたには価値がある。",
+        "もっと自信を持っていい。",
+        "あなたにはあなたの良さがある。",
+        "自分らしくていい。",
+        "胸を張っていい。",
+        "あなたは唯一無二の存在。",
+        "自分の才能を信じよう。",
+        "自分を過小評価しなくていい。",
+        "あなたには未来を切り開く力がある。",
+        "自分の選択を信じていい。",
+        "あなたの存在には意味がある。",
+        "誰かと比べる必要はない。",
+        "自分の長所を大切にしよう。",
+        "自分の味方でいよう。",
+        "大丈夫。",
+        "無理しなくていい。",
+        "ゆっくりでいい。",
+        "焦らなくていい。",
+        "泣いてもいい。",
+        "休んでもいい。",
+        "そんな日もある。",
+        "よく頑張っているね。",
+        "今日もお疲れさま。",
+        "ここまでよくやってきたね。",
+        "一人で抱え込まなくていい。",
+        "明日はまた新しい一日。",
+        "うまくいかない日があってもいい。",
+        "今の気持ちが永遠に続くとは限らない。",
+        "立ち止まることも大切。",
+        "自分を責めすぎないで。",
+        "元気になれない日があってもいい。",
+        "今日を乗り越えただけでも十分。",
+        "あなたの心を大切にしてね。",
+        "失敗は終わりじゃない。",
+        "何度でもやり直せる。",
+        "転んでもまた立ち上がればいい。",
+        "失敗から学べばいい。",
+        "失敗してもあなたの価値は変わらない。",
+        "一度の失敗で未来は決まらない。",
+        "過去よりもこれからが大切。",
+        "挑戦した自分を褒めよう。",
+        "遠回りから得られるものもある。",
+        "間違いを恐れなくていい。",
+        "つまずいた場所から始めればいい。",
+        "一つの結果があなたのすべてではない。",
+        "一歩ずつ進もう。",
+        "少しずつでも前進している。",
+        "積み重ねが未来をつくる。",
+        "小さな成長を喜ぼう。",
+        "自分のペースで進もう。",
+        "結果を焦らなくていい。",
+        "小さな一歩も立派な前進。",
+        "続けることで見えてくるものがある。",
+        "努力してきた自分を信じよう。",
+        "今できることに集中しよう。",
+        "一日一日を大切に。",
+        "昨日より少し進めばいい。",
+        "地道な努力が力になる。",
+        "自分の成長を見逃さないで。",
+        "休みながら続けてもいい。",
+        "大きな変化は小さな積み重ねから生まれる。",
+        "今日が新しい始まりになる。",
+        "今見えない道もある。",
+        "まだ知らない自分に出会える。",
+        "人生には新しい選択肢がある。",
+        "未来の自分を楽しみにしよう。",
+        "今日から新しい物語を始めよう。",
+        "そのままのあなたでいい。",
+        "自分に優しくしていい。",
+        "自分を好きになっていい。",
+        "自分の気持ちを大切に。",
+        "頑張りすぎなくていい。",
+        "すべてを完璧にこなさなくていい。",
+        "弱さを見せてもいい。",
+        "人に頼ってもいい。",
+        "嫌なことには嫌と言っていい。",
+        "自分を許してあげよう。",
+        "できないことがあってもいい。",
+        "誰にでも得意不得意がある。",
+        "誰かの期待にすべて応えなくていい。",
+        "自分の心に正直でいよう。",
+        "何もしない時間も大切。",
+        "自分をもっと褒めてあげよう。",
+        "頑張れない日も自分を大切に。",
+        "ここまで来たことがすごいよ。",
+        "幸せの形は人それぞれ。",
+        "人と違うことは個性になる。",
+        "小さな幸せに気づける心を持とう。",
+        "勇気が出るのを待たず、小さく行動してみよう。",
+        "弱さを知ることは強さにもなる。",
+        "どんな花にもそれぞれの咲く時期がある。",
+        "人生の途中で夢が変わってもいい。",
+        "自分の歩幅で歩けばいい。",
+        "人生は競争ではない。",
+        "今日という日は未来への入り口。",
+        "希望", "勇気", "自信", "信頼", "安心", "愛情", "感謝", "幸福",
+        "前進", "成長", "挑戦", "飛躍", "進化", "躍進", "向上", "発展",
+        "可能性", "未来", "夢", "情熱", "信念",
+        "決意", "覚悟", "行動", "努力", "継続", "忍耐", "突破", "克服",
+        "再起", "再生", "出発", "開花", "才能", "強さ", "優しさ",
+        "絆", "友情", "自由", "解放", "充実", "喜び", "笑顔", "輝き",
+        "生命力", "活力", "誇り", "個性", "平穏", "安らぎ", "奇跡", "幸運",
+        "祝福", "豊かさ", "冒険", "創造", "自立", "自尊", "肯定",
+        "受容", "共感", "尊重", "承認", "応援", "励まし", "追い風", "光",
+        "夜明け", "明日", "新天地", "道しるべ", "大器晩成", "七転八起", "初志貫徹",
+        "一念発起", "日進月歩", "心機一転", "一歩前進", "自己実現"
+    ]
 
-        var usedTexts = Set<String>()
-        let fragments = sourceTexts.compactMap { extract(from: $0) }.filter { text in
-            usedTexts.insert(text).inserted
-        }.enumerated().map { index, text in
-            WordFragment(id: "community-\(index)-\(text)", text: text, isDemo: false)
-        }
-
-        if !fragments.isEmpty {
-            return Array(fragments.prefix(8))
-        }
-
-        return []
+    static func make() -> [WordFragment] {
+        curatedWords
+            .shuffled()
+            .prefix(24)
+            .map { text in
+                WordFragment(
+                    id: "curated-\(text)",
+                    text: text,
+                    rarity: rarity(for: text)
+                )
+            }
     }
 
-    private static func extract(from text: String) -> String? {
-        let normalized = text
-            .components(separatedBy: .whitespacesAndNewlines)
-            .filter { !$0.isEmpty }
-            .joined(separator: " ")
-
-        let separators: Set<Character> = ["。", ".", "!", "！", "?", "？", "、", ",", "，"]
-        let phrase = normalized
-            .split(whereSeparator: separators.contains)
-            .map(String.init)
-            .first { candidate in
-                let count = candidate.count
-                return (4...16).contains(count)
-            }
-
-        if let phrase {
-            return phrase.trimmingCharacters(in: .whitespacesAndNewlines)
+    private static func rarity(for text: String) -> WordRarity {
+        let score = text.utf8.reduce(0) { partialResult, byte in
+            (partialResult * 31 + Int(byte)) % 100
         }
 
-        guard normalized.count >= 4 else { return nil }
-        return String(normalized.prefix(16)).trimmingCharacters(in: .whitespacesAndNewlines)
+        switch score {
+        case 0..<2: return .legendary
+        case 2..<10: return .epic
+        case 10..<30: return .rare
+        case 30..<60: return .uncommon
+        default: return .common
+        }
     }
 }
 
 struct WordFragmentARSourceView: View {
-    @StateObject private var viewModel = NayamiViewModel()
-
     var body: some View {
         WordFragmentARScreen(
-            fragments: WordFragmentFactory.make(from: viewModel.nayamiList)
+            fragments: WordFragmentFactory.make()
         )
     }
 }
@@ -100,7 +251,7 @@ struct WordFragmentARScreen: View {
                 .padding(.top, 8)
 
                 if fragments.isEmpty {
-                    Text("拾える返信がまだありません")
+                    Text("勇気づける言葉がまだありません")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .padding(.horizontal)
@@ -133,7 +284,7 @@ struct WordFragmentARScreen: View {
 
         let memo = Memo(
             title: fragment.text,
-            content: fragment.isDemo ? "言葉のかけら（体験用）" : "悩み広場から拾った言葉"
+            content: "言葉のかけら\nレア度: \(fragment.rarity.rawValue)"
         )
         modelContext.insert(memo)
         try? modelContext.save()
@@ -157,7 +308,11 @@ private struct WordFragmentSaveSheet: View {
                 .font(.title2.bold())
                 .multilineTextAlignment(.center)
 
-            Text(fragment.isDemo ? "この言葉をWordboxに保存しますか？" : "悩み広場から拾ったこの言葉を保存しますか？")
+            Label(fragment.rarity.rawValue, systemImage: "sparkles")
+                .font(.headline)
+                .foregroundStyle(fragment.rarity.color)
+
+            Text("この言葉をWordboxに保存しますか？")
                 .foregroundStyle(.secondary)
 
             HStack(spacing: 12) {
@@ -293,10 +448,7 @@ private struct WordFragmentARView: UIViewRepresentable {
             while true {
                 if let fragmentID = fragmentID(from: hitEntity),
                    let fragment = fragments.first(where: { $0.id == fragmentID }) {
-                    fragmentEntities[fragmentID]?.removeFromParent()
-                    fragmentEntities[fragmentID] = nil
-                    basePositions[fragmentID] = nil
-                    fallPhases[fragmentID] = nil
+                    respawnFragment(fragmentID)
                     onPick(fragment)
                     return
                 }
@@ -331,17 +483,32 @@ private struct WordFragmentARView: UIViewRepresentable {
             fallPhases[fragment.id] = Float(index % 3) * 0.12
         }
 
+        private func respawnFragment(_ fragmentID: String) {
+            guard let anchor = fragmentAnchor,
+                  let fragment = fragments.first(where: { $0.id == fragmentID }) else { return }
+
+            fragmentEntities[fragmentID]?.removeFromParent()
+            fragmentEntities[fragmentID] = nil
+            basePositions[fragmentID] = nil
+            fallPhases[fragmentID] = nil
+            placedFragmentIDs.remove(fragmentID)
+
+            let index = Int.random(in: 0..<max(fragments.count, 1))
+            addFragment(fragment, index: index, to: anchor)
+            fallPhases[fragmentID] = Float.random(in: 0..<2.6)
+        }
+
         private func makeFragmentEntity(_ fragment: WordFragment, index: Int) -> Entity {
             let root = Entity()
             root.name = "fragment-\(fragment.id)"
 
-            let glowColor = UIColor.white
+            let glowColor = fragment.rarity.uiColor
             let light = Entity()
             light.name = "glow-light"
             light.components.set(
                 PointLightComponent(
                     cgColor: glowColor.cgColor,
-                    intensity: 900,
+                    intensity: fragment.rarity.lightIntensity,
                     attenuationRadius: 1.4
                 )
             )
@@ -355,7 +522,7 @@ private struct WordFragmentARView: UIViewRepresentable {
             particleMaterial.blending = .transparent(opacity: 0.92)
 
             let particle = ModelEntity(
-                mesh: .generateSphere(radius: 0.019),
+                mesh: .generateSphere(radius: fragment.rarity.particleRadius),
                 materials: [particleMaterial]
             )
             particle.name = "light-particle"
@@ -368,13 +535,12 @@ private struct WordFragmentARView: UIViewRepresentable {
             return root
         }
 
-        private func scatteredPosition(for index: Int) -> SIMD3<Float> {
-            let count = max(fragments.count, 1)
-            let angle = (Float(index) / Float(count)) * (.pi * 2)
-            let ring = 0.65 + Float(index % 3) * 0.28
+        private func scatteredPosition(for _: Int) -> SIMD3<Float> {
+            let angle = Float.random(in: 0..<(Float.pi * 2))
+            let ring = Float.random(in: 0.55...1.45)
             return SIMD3<Float>(
                 cos(angle) * ring,
-                0.85 + Float(index % 2) * 0.18,
+                Float.random(in: 0.65...1.4),
                 sin(angle) * ring
             )
         }

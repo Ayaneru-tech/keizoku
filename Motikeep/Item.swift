@@ -332,6 +332,14 @@ final class Item: Codable, Identifiable {
     var isAllDay: Bool = false
     var tag: ItemTag
     var category: ItemCategory
+    var customCategory: String?
+
+    var categoryTitle: String {
+        let trimmedCustomCategory = customCategory?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return category == .other && !trimmedCustomCategory.isEmpty
+            ? trimmedCustomCategory
+            : category.title
+    }
 
     // ✅ Designated initializer
     init(
@@ -345,7 +353,8 @@ final class Item: Codable, Identifiable {
         notificationDates: [Date] = [],
         isAllDay: Bool = false,
         tag: ItemTag = .todo,
-        category: ItemCategory = .uncategorized
+        category: ItemCategory = .uncategorized,
+        customCategory: String? = nil
     ) {
         self.id = id
         self.title = title
@@ -360,6 +369,7 @@ final class Item: Codable, Identifiable {
         self.isAllDay = isAllDay
         self.tag = tag
         self.category = category
+        self.customCategory = customCategory
     }
 
     // MARK: - Codable
@@ -376,6 +386,7 @@ final class Item: Codable, Identifiable {
         case isAllDay
         case tag
         case category
+        case customCategory
     }
 
     required init(from decoder: Decoder) throws {
@@ -395,6 +406,7 @@ final class Item: Codable, Identifiable {
         isAllDay = try container.decodeIfPresent(Bool.self, forKey: .isAllDay) ?? false
         tag = try container.decode(ItemTag.self, forKey: .tag)
         category = try container.decodeIfPresent(ItemCategory.self, forKey: .category) ?? .uncategorized
+        customCategory = try container.decodeIfPresent(String.self, forKey: .customCategory)
     }
 
     func encode(to encoder: Encoder) throws {
@@ -411,5 +423,6 @@ final class Item: Codable, Identifiable {
         try container.encode(isAllDay, forKey: .isAllDay)
         try container.encode(tag, forKey: .tag)
         try container.encode(category, forKey: .category)
+        try container.encodeIfPresent(customCategory, forKey: .customCategory)
     }
 }

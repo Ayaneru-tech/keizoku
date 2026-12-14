@@ -20,6 +20,7 @@ struct PlanView: View {
     @State private var newTitle: String = ""
     @State private var newDate: Date
     @State private var newCategory: ItemCategory = .uncategorized
+    @State private var newCustomCategory = ""
     @State private var isCategoryManuallySelected = false
     @State private var newIsAllDay = false
     @State private var newNotificationEnabled: Bool = true
@@ -100,6 +101,12 @@ struct PlanView: View {
                 }
                 .padding(.horizontal)
 
+                if newCategory == .other {
+                    TextField("カテゴリー名を入力", text: $newCustomCategory)
+                        .textFieldStyle(.roundedBorder)
+                        .padding(.horizontal)
+                }
+
                 if !newIsAllDay {
                     Toggle(isOn: $newNotificationEnabled) {
                         Label {
@@ -155,7 +162,7 @@ struct PlanView: View {
                                     .foregroundColor(.gray)
                             }
 
-                            categoryLabel(plan.category)
+                            categoryLabel(plan)
                         }
                     }
                     .onDelete(perform: deletePlan)
@@ -194,7 +201,12 @@ struct PlanView: View {
             notificationDates: notificationDates,
             isAllDay: newIsAllDay,
             tag: .plan,
-            category: newCategory
+            category: newCategory,
+            customCategory: newCategory == .other
+                ? newCustomCategory.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    ? nil
+                    : newCustomCategory.trimmingCharacters(in: .whitespacesAndNewlines)
+                : nil
         )
 
         modelContext.insert(newItem)
@@ -207,6 +219,7 @@ struct PlanView: View {
         newTitle = ""
         newDate = selectedDate
         newCategory = .uncategorized
+        newCustomCategory = ""
         isCategoryManuallySelected = false
         newIsAllDay = false
         newNotificationEnabled = true
@@ -242,12 +255,12 @@ struct PlanView: View {
         return formatter.string(from: date)
     }
 
-    func categoryLabel(_ category: ItemCategory) -> some View {
-        Text(category.title)
+    func categoryLabel(_ item: Item) -> some View {
+        Text(item.categoryTitle)
             .font(.caption2)
-            .foregroundStyle(category.color)
+            .foregroundStyle(item.category.color)
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
-            .background(category.color.opacity(0.15), in: Capsule())
+            .background(item.category.color.opacity(0.15), in: Capsule())
     }
 }

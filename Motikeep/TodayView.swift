@@ -213,7 +213,8 @@ struct TodayView: View {
             notificationDates: notificationDates,
             isAllDay: draft.isAllDay,
             tag: draft.tag,
-            category: draft.category
+            category: draft.category,
+            customCategory: draft.customCategory
         )
 
         modelContext.insert(item)
@@ -516,7 +517,7 @@ private struct AgendaRow: View {
                 HStack(spacing: 5) {
                     Text(item.isAllDay ? "終日" : Self.timeFormatter.string(from: item.date))
                     Text("・")
-                    Text(item.category.title)
+                    Text(item.categoryTitle)
                 }
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -596,6 +597,7 @@ private struct QuickAddDraft {
     let isAllDay: Bool
     let tag: ItemTag
     let category: ItemCategory
+    let customCategory: String?
     let notificationEnabled: Bool
     let notificationTimings: [NotificationTimingOption]
 }
@@ -610,6 +612,7 @@ private struct QuickAddSheet: View {
     @State private var includesTime = false
     @State private var notificationEnabled = false
     @State private var category: ItemCategory = .uncategorized
+    @AppStorage("lastTodoCustomCategory") private var customCategory = ""
     @State private var isCategoryManuallySelected = false
     @State private var tag: ItemTag = .todo
     @State private var notificationTimings = [NotificationTimingOption()]
@@ -675,6 +678,12 @@ private struct QuickAddSheet: View {
                     }
 
                     categorySelector
+
+                    if category == .other {
+                        TextField("カテゴリー名を入力", text: $customCategory)
+                            .textFieldStyle(.roundedBorder)
+                            .submitLabel(.done)
+                    }
 
                     if includesTime {
                         DatePicker(
@@ -962,6 +971,11 @@ private struct QuickAddSheet: View {
                 isAllDay: !includesTime,
                 tag: tag,
                 category: category,
+                customCategory: category == .other
+                    ? customCategory.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        ? nil
+                        : customCategory.trimmingCharacters(in: .whitespacesAndNewlines)
+                    : nil,
                 notificationEnabled: notificationEnabled && includesTime,
                 notificationTimings: notificationTimings
             )

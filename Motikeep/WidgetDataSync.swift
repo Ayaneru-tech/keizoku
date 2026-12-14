@@ -42,7 +42,7 @@ enum WidgetDataSync {
                         date: $0.date,
                         isAllDay: $0.isAllDay,
                         tag: $0.tag.rawValue,
-                        category: $0.category.rawValue
+                        category: $0.categoryTitle
                     )
                 }
         }

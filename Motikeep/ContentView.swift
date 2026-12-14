@@ -39,7 +39,8 @@ extension UIImage {
                     String(item.isCompleted),
                     String(item.isAllDay),
                     item.tag.rawValue,
-                    item.category.rawValue
+                    item.category.rawValue,
+                    item.customCategory ?? ""
                 ].joined(separator: "|")
             }
             .joined(separator: "\u{1F}")

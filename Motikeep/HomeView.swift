@@ -128,7 +128,7 @@ struct HomeView: View {
                                         Circle()
                                             .fill(todo.category.color)
                                             .frame(width: 8, height: 8)
-                                        Text(todo.category.title)
+                                        Text(todo.categoryTitle)
                                             .font(.caption2)
                                             .foregroundStyle(todo.category.color)
                                     }

@@ -9,6 +9,49 @@ import Foundation
 import SwiftUI
 import SwiftData
 
+private enum MemoCategory: String, CaseIterable, Identifiable {
+    case all = "すべて"
+    case consultation = "質問・相談"
+    case reply = "返信"
+    case wordFragment = "言葉のかけら"
+    case personal = "マイコレクション"
+
+    var id: Self { self }
+
+    var icon: String {
+        switch self {
+        case .all: return "square.grid.2x2.fill"
+        case .consultation: return "questionmark.bubble.fill"
+        case .reply: return "bubble.left.and.bubble.right.fill"
+        case .wordFragment: return "sparkles"
+        case .personal: return "bookmark.fill"
+        }
+    }
+
+    var accentColor: Color {
+        switch self {
+        case .all: return .button
+        case .consultation: return .orange
+        case .reply: return .blue
+        case .wordFragment: return .purple
+        case .personal: return .button
+        }
+    }
+
+    static func category(for content: String) -> MemoCategory {
+        if content.hasPrefix("質問・相談") {
+            return .consultation
+        }
+        if content.hasPrefix("返信") {
+            return .reply
+        }
+        if content.hasPrefix("悩み広場から拾った言葉") || content.hasPrefix("言葉のかけら") {
+            return .wordFragment
+        }
+        return .personal
+    }
+}
+
 // --- 1. データモデル ---
 @Model
 class Memo {
@@ -32,11 +75,17 @@ struct MemoView: View {
     @Namespace private var bookTransition
     @State private var selectedMemo: Memo? = nil
     @State private var isARPresented = false
+    @State private var selectedCategory: MemoCategory = .all
     
     @State private var inputTitle: String = ""
     @State private var inputContent: String = ""
     
     let columns = [GridItem(.flexible()), GridItem(.flexible())]
+
+    private var filteredMemos: [Memo] {
+        guard selectedCategory != .all else { return memos }
+        return memos.filter { MemoCategory.category(for: $0.content) == selectedCategory }
+    }
 
     init(opensAROnAppear: Bool = false) {
         self.opensAROnAppear = opensAROnAppear
@@ -46,27 +95,32 @@ struct MemoView: View {
         ZStack {
             NavigationStack {
                 ScrollView {
-                    LazyVGrid(columns: columns, spacing: 20) {
-                        ForEach(memos) { memo in
-                            BookCoverView(memo: memo, animation: bookTransition)
-                                .onTapGesture {
-                                    inputTitle = memo.title
-                                    inputContent = memo.content
-                                    withAnimation(.spring(response: 0.5, dampingFraction: 0.8)) {
-                                        selectedMemo = memo
+                    VStack(alignment: .leading, spacing: 16) {
+                        categoryFilter
+                            .padding(.horizontal)
+
+                        LazyVGrid(columns: columns, spacing: 20) {
+                            ForEach(filteredMemos) { memo in
+                                BookCoverView(memo: memo, animation: bookTransition)
+                                    .onTapGesture {
+                                        inputTitle = memo.title
+                                        inputContent = memo.content
+                                        withAnimation(.spring(response: 0.5, dampingFraction: 0.8)) {
+                                            selectedMemo = memo
+                                        }
                                     }
-                                }
-                                // 【削除機能その1：長押しメニュー】
-                                .contextMenu {
-                                    Button(role: .destructive) {
-                                        deleteMemo(memo)
-                                    } label: {
-                                        Label("この言葉を削除", systemImage: "trash")
+                                    .contextMenu {
+                                        Button(role: .destructive) {
+                                            deleteMemo(memo)
+                                        } label: {
+                                            Label("この言葉を削除", systemImage: "trash")
+                                        }
                                     }
-                                }
+                            }
                         }
+                        .padding(.horizontal)
                     }
-                    .padding()
+                    .padding(.vertical)
                 }
                 .navigationTitle("Wordbox")
                 .toolbar {
@@ -88,8 +142,12 @@ struct MemoView: View {
                     }
                 }
                 .overlay {
-                    if memos.isEmpty {
-                        ContentUnavailableView("言葉がありません", systemImage: "character.book.closed", description: Text("右上の＋ボタンで新しい言葉を追加してください"))
+                    if filteredMemos.isEmpty {
+                        ContentUnavailableView(
+                            selectedCategory == .all ? "言葉がありません" : "このカテゴリーには言葉がありません",
+                            systemImage: selectedCategory == .all ? "character.book.closed" : selectedCategory.icon,
+                            description: Text(selectedCategory == .all ? "右上の＋ボタンで新しい言葉を追加してください" : "別のカテゴリーを選択してください")
+                        )
                     }
                 }
             }
@@ -149,6 +207,61 @@ struct MemoView: View {
             }
         }
     }
+
+    private var categoryFilter: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "line.3.horizontal.decrease.circle.fill")
+                .font(.title3)
+                .foregroundStyle(.button)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text("カテゴリー")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                Text("タップして表示を切り替え")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+
+            Spacer(minLength: 8)
+
+            Menu {
+                ForEach(MemoCategory.allCases) { category in
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.2)) {
+                            selectedCategory = category
+                        }
+                    } label: {
+                        Label(
+                            "\(category.rawValue)（\(categoryCount(for: category))）",
+                            systemImage: selectedCategory == category ? "checkmark" : category.icon
+                        )
+                    }
+                }
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: selectedCategory.icon)
+                    Text(selectedCategory.rawValue)
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.caption.weight(.bold))
+                }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.button)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+                .background(Color.button.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+            }
+            .accessibilityLabel("カテゴリーを切り替え")
+            .accessibilityValue(selectedCategory.rawValue)
+        }
+        .padding(12)
+        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
+    }
+
+    private func categoryCount(for category: MemoCategory) -> Int {
+        guard category != .all else { return memos.count }
+        return memos.filter { MemoCategory.category(for: $0.content) == category }.count
+    }
     
     private func addMemo() {
         let newMemo = Memo(title: "", content: "")
@@ -181,17 +294,78 @@ struct MemoView: View {
 struct BookCoverView: View {
     let memo: Memo
     var animation: Namespace.ID
-    var body: some View {
-        VStack(alignment: .leading) {
-            Text(memo.title.isEmpty ? "無題" : memo.title)
-            .font(.headline).foregroundColor(.white).padding()
-            Spacer()
-           // Rectangle().fill(.white).frame(width: 15)
+
+    private var category: MemoCategory {
+        MemoCategory.category(for: memo.content)
+    }
+
+    private var fragmentRarity: WordRarity? {
+        guard category == .wordFragment else { return nil }
+        guard let line = memo.content.split(separator: "\n").first(where: { $0.hasPrefix("レア度:") }) else {
+            return nil
         }
-        .frame(height: 60).frame(maxWidth: .infinity)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Color.button)
+
+        let rawValue = String(line.dropFirst("レア度:".count))
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return WordRarity(rawValue: rawValue)
+    }
+
+    private var categoryIcon: String {
+        category.icon
+    }
+
+    private var accentColor: Color {
+        category.accentColor
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Label(category.rawValue, systemImage: categoryIcon)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(accentColor)
+
+                if let fragmentRarity {
+                    Text(fragmentRarity.rawValue)
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(fragmentRarity.color)
+                }
+
+                Spacer()
+
+                Image(systemName: "bookmark.fill")
+                    .font(.caption)
+                    .foregroundStyle(accentColor.opacity(0.7))
+            }
+
+            Text(memo.title.isEmpty ? "無題" : memo.title)
+                .font(.headline)
+                .foregroundStyle(.primary)
+                .lineLimit(3)
+
+            Spacer(minLength: 0)
+
+            HStack {
+                Text(memo.date, format: .dateTime.month(.defaultDigits).day())
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+
+                Spacer()
+
+                Image(systemName: "arrow.up.right")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(accentColor)
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, minHeight: 156, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 20).fill(Color(.systemBackground))
             .matchedGeometryEffect(id: memo.id, in: animation))
-        .shadow(radius: 3)
+        .overlay {
+            RoundedRectangle(cornerRadius: 20)
+                .stroke(accentColor.opacity(0.2), lineWidth: 1)
+        }
+        .shadow(color: accentColor.opacity(0.12), radius: 12, y: 6)
     }
 }
 // --- プレビュー ---
