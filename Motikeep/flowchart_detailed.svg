@@ -1,0 +1,173 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1040" viewBox="0 0 1600 1040" role="img" aria-label="Motikeepの詳細フローチャート">
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="5" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L10,5 L0,10 Z" fill="#4d4d4d"/>
+    </marker>
+    <style>
+      .bg { fill: #fbfbfb; }
+      .panel { stroke-width: 2; rx: 14; }
+      .input { fill: #edf5ff; stroke: #7ca8d8; }
+      .process { fill: #fff5e8; stroke: #e2a14e; }
+      .data { fill: #f4efff; stroke: #9b81c7; }
+      .output { fill: #edf9f0; stroke: #75b985; }
+      .notice { fill: #fff0f0; stroke: #d98989; }
+      .sub { fill: #ffffff; stroke: #cfcfcf; stroke-width: 1.3; rx: 9; }
+      .decision { fill: #fffdf1; stroke: #bdab56; stroke-width: 1.8; }
+      .title { fill: #222; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif; font-size: 28px; font-weight: 700; }
+      .heading { fill: #222; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif; font-size: 22px; font-weight: 700; text-anchor: middle; dominant-baseline: middle; }
+      .text { fill: #222; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif; font-size: 17px; }
+      .small { fill: #333; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif; font-size: 15px; }
+      .label { fill: #555; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif; font-size: 15px; font-weight: 600; }
+      .line { fill: none; stroke: #4d4d4d; stroke-width: 1.8; marker-end: url(#arrow); }
+      .dash { fill: none; stroke: #777; stroke-width: 1.5; stroke-dasharray: 7 6; marker-end: url(#arrow); }
+      .divider { stroke: #d7d7d7; stroke-width: 1; }
+    </style>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="1600" height="1040"/>
+  <text class="title" x="40" y="42">Motikeep 詳細フローチャート</text>
+  <text class="small" x="40" y="68">情報を集める（入力） → 判断・計算・保存する（処理） → 画面に表示・通知する（出力）</text>
+
+  <!-- Column panels -->
+  <rect class="panel input" x="35" y="95" width="335" height="690"/>
+  <rect class="panel process" x="420" y="95" width="385" height="690"/>
+  <rect class="panel data" x="855" y="95" width="330" height="690"/>
+  <rect class="panel output" x="1235" y="95" width="330" height="690"/>
+
+  <text class="heading" x="202" y="130">① 入力：情報を集める</text>
+  <text class="heading" x="612" y="130">② 処理：判断・計算する</text>
+  <text class="heading" x="1020" y="130">③ 保存：データを管理する</text>
+  <text class="heading" x="1400" y="130">④ 出力：表示・通知する</text>
+
+  <!-- INPUT -->
+  <rect class="sub" x="55" y="160" width="295" height="112"/>
+  <text class="text" x="72" y="185" font-weight="700">アプリ起動</text>
+  <text class="small" x="72" y="211">・Firebaseのログイン状態</text>
+  <text class="small" x="72" y="235">・通知の許可状態</text>
+  <text class="small" x="72" y="259">・端末に保存されたデータ</text>
+
+  <rect class="sub" x="55" y="287" width="295" height="135"/>
+  <text class="text" x="72" y="312" font-weight="700">カレンダー画面</text>
+  <text class="small" x="72" y="338">・今週の目標</text>
+  <text class="small" x="72" y="362">・ToDo／予定のタイトル</text>
+  <text class="small" x="72" y="386">・日付、時刻、カテゴリー</text>
+  <text class="small" x="72" y="410">・通知する時刻、終日設定</text>
+
+  <rect class="sub" x="55" y="437" width="295" height="112"/>
+  <text class="text" x="72" y="462" font-weight="700">Wordbox画面</text>
+  <text class="small" x="72" y="488">・言葉のタイトル</text>
+  <text class="small" x="72" y="512">・言葉の本文、カテゴリー</text>
+  <text class="small" x="72" y="536">・AR表示の操作</text>
+
+  <rect class="sub" x="55" y="564" width="295" height="135"/>
+  <text class="text" x="72" y="589" font-weight="700">悩み広場・プロフィール</text>
+  <text class="small" x="72" y="615">・悩みの投稿、返信</text>
+  <text class="small" x="72" y="639">・報告、ブロック</text>
+  <text class="small" x="72" y="663">・ユーザー名、アイコン</text>
+  <text class="small" x="72" y="687">・ログイン／新規登録情報</text>
+
+  <!-- PROCESS -->
+  <rect class="sub" x="440" y="160" width="345" height="108"/>
+  <text class="text" x="457" y="185" font-weight="700">認証・入力チェック</text>
+  <text class="small" x="457" y="211">・ログイン済みか確認</text>
+  <text class="small" x="457" y="235">・空欄、パスワード、同意を確認</text>
+  <text class="small" x="457" y="259">・悩み／返信をフィルタリング</text>
+
+  <polygon class="decision" points="612,314 706,220 800,314 706,408"/>
+  <text class="text" x="706" y="304" text-anchor="middle" font-weight="700">入力・認証は</text>
+  <text class="text" x="706" y="330" text-anchor="middle" font-weight="700">正常か？</text>
+
+  <rect class="sub" x="440" y="450" width="345" height="132"/>
+  <text class="text" x="457" y="475" font-weight="700">データを整える・計算する</text>
+  <text class="small" x="457" y="501">・カテゴリーを自動推測／手動選択</text>
+  <text class="small" x="457" y="525">・終日か、時刻指定かを判定</text>
+  <text class="small" x="457" y="549">・通知日時を計算</text>
+  <text class="small" x="457" y="573">・ToDoの完了状態を更新</text>
+
+  <rect class="sub" x="440" y="610" width="345" height="108"/>
+  <text class="text" x="457" y="635" font-weight="700">通知・ウィジェット処理</text>
+  <text class="small" x="457" y="661">・通知許可を確認し、通知を登録</text>
+  <text class="small" x="457" y="685">・完了時は通知をキャンセル</text>
+  <text class="small" x="457" y="709">・ウィジェット用データを同期</text>
+
+  <!-- DATA -->
+  <rect class="sub" x="875" y="160" width="290" height="128"/>
+  <text class="text" x="892" y="185" font-weight="700">端末内：SwiftData</text>
+  <text class="small" x="892" y="213">・Item：ToDo／予定</text>
+  <text class="small" x="892" y="237">・Memo：Wordbox</text>
+  <text class="small" x="892" y="261">・UserProfile：ユーザー情報</text>
+
+  <rect class="sub" x="875" y="310" width="290" height="148"/>
+  <text class="text" x="892" y="335" font-weight="700">端末内：UserDefaults</text>
+  <text class="small" x="892" y="363">・今週の目標</text>
+  <text class="small" x="892" y="387">・プロフィールアイコン</text>
+  <text class="small" x="892" y="411">・ウィジェット連携用の情報</text>
+  <text class="small" x="892" y="435">・通知設定の補助情報</text>
+
+  <rect class="sub" x="875" y="480" width="290" height="178"/>
+  <text class="text" x="892" y="505" font-weight="700">Firebase／Firestore</text>
+  <text class="small" x="892" y="533">・Auth：ログイン／新規登録</text>
+  <text class="small" x="892" y="557">・users：ユーザー情報</text>
+  <text class="small" x="892" y="581">・nayami：悩みの投稿</text>
+  <text class="small" x="892" y="605">・replies：返信</text>
+  <text class="small" x="892" y="629">・reports／pushTokens：報告・通知</text>
+
+  <!-- OUTPUT -->
+  <rect class="sub" x="1255" y="160" width="290" height="145"/>
+  <text class="text" x="1272" y="185" font-weight="700">カレンダー画面に表示</text>
+  <text class="small" x="1272" y="213">・目標、月カレンダー</text>
+  <text class="small" x="1272" y="237">・選択日の予定／ToDo一覧</text>
+  <text class="small" x="1272" y="261">・完了状態、カテゴリー</text>
+  <text class="small" x="1272" y="285">・通知日時</text>
+
+  <rect class="sub" x="1255" y="327" width="290" height="145"/>
+  <text class="text" x="1272" y="352" font-weight="700">Wordboxに表示</text>
+  <text class="small" x="1272" y="380">・言葉をカード／カテゴリー表示</text>
+  <text class="small" x="1272" y="404">・編集、保存、削除</text>
+  <text class="small" x="1272" y="428">・AR空間に言葉を表示</text>
+  <text class="small" x="1272" y="452">・タップして詳細を表示</text>
+
+  <rect class="sub" x="1255" y="494" width="290" height="145"/>
+  <text class="text" x="1272" y="519" font-weight="700">悩み広場に表示</text>
+  <text class="small" x="1272" y="547">・悩みの一覧をリアルタイム表示</text>
+  <text class="small" x="1272" y="571">・詳細、返信を表示</text>
+  <text class="small" x="1272" y="595">・報告、ブロック結果を反映</text>
+  <text class="small" x="1272" y="619">・通知タップ時に広場を開く</text>
+
+  <!-- Main arrows -->
+  <path class="line" d="M370,430 C395,430 395,215 440,215"/>
+  <path class="line" d="M785,250 C820,250 830,224 875,224"/>
+  <path class="line" d="M785,535 C820,535 830,385 875,385"/>
+  <path class="line" d="M785,630 C820,630 830,565 875,565"/>
+  <path class="line" d="M1165,224 C1190,224 1210,224 1255,224"/>
+  <path class="line" d="M1165,565 C1190,565 1210,565 1255,565"/>
+  <path class="dash" d="M1165,385 C1200,385 1210,400 1255,400"/>
+
+  <!-- Decision branches -->
+  <path class="line" d="M706,408 L706,450"/>
+  <path class="line" d="M612,314 C560,314 530,360 500,410"/>
+  <path class="line" d="M800,314 C835,314 850,300 875,300"/>
+  <text class="label" x="718" y="435">はい</text>
+  <text class="label" x="530" y="347">いいえ：エラー表示／ログインへ</text>
+  <text class="label" x="818" y="300">保存へ</text>
+
+  <!-- Remote/local notification outputs -->
+  <rect class="panel notice" x="420" y="835" width="1145" height="145"/>
+  <text class="heading" x="992" y="865">⑤ 通知の出力</text>
+  <rect class="sub" x="450" y="890" width="320" height="64"/>
+  <text class="text" x="610" y="913" text-anchor="middle" font-weight="700">予定・ToDoの通知</text>
+  <text class="small" x="610" y="938" text-anchor="middle">指定時刻にスマートフォンへ通知</text>
+  <rect class="sub" x="820" y="890" width="320" height="64"/>
+  <text class="text" x="980" y="913" text-anchor="middle" font-weight="700">悩み・返信の通知</text>
+  <text class="small" x="980" y="938" text-anchor="middle">タップすると「悩み広場」へ移動</text>
+  <rect class="sub" x="1190" y="890" width="320" height="64"/>
+  <text class="text" x="1350" y="913" text-anchor="middle" font-weight="700">通知設定なし</text>
+  <text class="small" x="1350" y="938" text-anchor="middle">画面表示のみで終了</text>
+
+  <path class="line" d="M612,718 C612,780 610,820 610,890"/>
+  <path class="line" d="M1090,658 C1090,760 980,800 980,890"/>
+  <path class="dash" d="M1400,639 C1450,700 1440,800 1350,890"/>
+  <text class="label" x="625" y="790">通知あり</text>
+  <text class="label" x="1110" y="775">Firebase通知</text>
+  <text class="label" x="1460" y="760">通知なし</text>
+</svg>

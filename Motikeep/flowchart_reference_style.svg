@@ -1,0 +1,144 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1650" height="680" viewBox="0 0 1650 680" role="img" aria-label="Motikeepの機能別フローチャート">
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L8,4 L0,8 Z" fill="#555555"/>
+    </marker>
+    <style>
+      .box { fill: #ffffff; stroke: #d0d0d0; stroke-width: 1.5; }
+      .diamond { fill: #ffffff; stroke: #d0d0d0; stroke-width: 1.5; }
+      .line { fill: none; stroke: #555555; stroke-width: 1.5; marker-end: url(#arrow); }
+      .text { fill: #222222; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif; font-size: 15px; text-anchor: middle; dominant-baseline: middle; }
+      .small { font-size: 13px; }
+      .label { fill: #555555; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif; font-size: 13px; }
+    </style>
+  </defs>
+
+  <rect width="1650" height="680" fill="#ffffff"/>
+
+  <!-- 利用者・アプリ・入力分岐 -->
+  <rect class="box" x="8" y="303" width="82" height="52"/>
+  <text class="text" x="49" y="329">利用者</text>
+
+  <rect class="box" x="120" y="285" width="185" height="88"/>
+  <text class="text" x="212" y="311">スマートフォンアプリ</text>
+  <text class="text small" x="212" y="339">Motikeep</text>
+
+  <polygon class="diamond" points="325,329 380,274 435,329 380,384"/>
+  <text class="text" x="380" y="323">入力内容</text>
+  <text class="text small" x="380" y="344">を分類</text>
+
+  <path class="line" d="M90,329 L120,329"/>
+  <path class="line" d="M305,329 L325,329"/>
+
+  <!-- 目標 -->
+  <rect class="box" x="470" y="45" width="105" height="58"/>
+  <text class="text" x="522" y="74">目標</text>
+  <rect class="box" x="625" y="38" width="195" height="72"/>
+  <text class="text" x="722" y="63">入力内容を確認して保存</text>
+  <text class="text small" x="722" y="88">空欄の確認・文字の保存</text>
+  <rect class="box" x="870" y="38" width="210" height="72"/>
+  <text class="text" x="975" y="63">端末内の目標データ</text>
+  <text class="text small" x="975" y="88">UserDefaultsに保存</text>
+
+  <path class="line" d="M410,299 C430,210 440,80 470,75"/>
+  <path class="line" d="M575,74 L625,74"/>
+  <path class="line" d="M820,74 L870,74"/>
+
+  <!-- ToDo・予定 -->
+  <rect class="box" x="470" y="185" width="205" height="82"/>
+  <text class="text" x="572" y="209">ToDo・予定</text>
+  <text class="text small" x="572" y="234">日時・カテゴリー・通知設定</text>
+  <text class="text small" x="572" y="255">終日・完了状態</text>
+
+  <rect class="box" x="720" y="185" width="190" height="82"/>
+  <text class="text" x="815" y="209">空欄を確認</text>
+  <text class="text small" x="815" y="234">カテゴリーを判定</text>
+  <text class="text small" x="815" y="255">通知時刻を計算</text>
+
+  <rect class="box" x="870" y="125" width="220" height="65"/>
+  <text class="text" x="980" y="150">端末内のToDo・予定データ</text>
+  <text class="text small" x="980" y="174">SwiftDataに保存</text>
+
+  <polygon class="diamond" points="1015,270 1070,215 1125,270 1070,325"/>
+  <text class="text small" x="1070" y="265">通知が</text>
+  <text class="text small" x="1070" y="285">オン？</text>
+
+  <path class="line" d="M410,329 C435,300 440,226 470,226"/>
+  <path class="line" d="M675,226 L720,226"/>
+  <path class="line" d="M910,205 C920,175 925,158 870,158"/>
+  <path class="line" d="M910,245 L1015,270"/>
+
+  <!-- メモ -->
+  <rect class="box" x="470" y="315" width="105" height="58"/>
+  <text class="text" x="522" y="344">メモ</text>
+  <rect class="box" x="625" y="308" width="195" height="72"/>
+  <text class="text" x="722" y="333">メモを保存・編集・削除</text>
+  <text class="text small" x="722" y="358">タイトル・本文を更新</text>
+  <rect class="box" x="870" y="308" width="210" height="72"/>
+  <text class="text" x="975" y="333">端末内のメモデータ</text>
+  <text class="text small" x="975" y="358">SwiftDataに保存</text>
+
+  <path class="line" d="M410,329 L470,344"/>
+  <path class="line" d="M575,344 L625,344"/>
+  <path class="line" d="M820,344 L870,344"/>
+
+  <!-- 悩み・返信 -->
+  <rect class="box" x="470" y="445" width="105" height="58"/>
+  <text class="text" x="522" y="474">悩み・返信</text>
+  <rect class="box" x="625" y="430" width="220" height="88"/>
+  <text class="text" x="735" y="455">空欄・禁止語・URL・</text>
+  <text class="text" x="735" y="479">個人情報を確認</text>
+  <text class="text small" x="735" y="503">ログイン状態も確認</text>
+  <rect class="box" x="870" y="438" width="210" height="72"/>
+  <text class="text" x="975" y="463">Firebase</text>
+  <text class="text small" x="975" y="488">悩み・返信データ</text>
+
+  <path class="line" d="M410,350 C435,420 440,474 470,474"/>
+  <path class="line" d="M575,474 L625,474"/>
+  <path class="line" d="M845,474 L870,474"/>
+
+  <!-- ログイン情報 -->
+  <rect class="box" x="470" y="565" width="125" height="58"/>
+  <text class="text" x="532" y="594">ログイン情報</text>
+  <rect class="box" x="645" y="550" width="190" height="72"/>
+  <text class="text" x="740" y="575">ログイン状態を確認</text>
+  <text class="text small" x="740" y="600">認証・新規登録</text>
+  <rect class="box" x="870" y="550" width="210" height="72"/>
+  <text class="text" x="975" y="575">Firebase Authentication</text>
+  <text class="text small" x="975" y="600">ユーザー情報を管理</text>
+
+  <path class="line" d="M410,360 C435,520 445,594 470,594"/>
+  <path class="line" d="M595,594 L645,594"/>
+  <path class="line" d="M835,586 L870,586"/>
+
+  <!-- アプリ画面への集約 -->
+  <rect class="box" x="1135" y="285" width="185" height="88"/>
+  <text class="text" x="1227" y="311">アプリ画面に表示</text>
+  <text class="text small" x="1227" y="338">データを読み込み</text>
+  <text class="text small" x="1227" y="359">一覧・詳細へ反映</text>
+
+  <path class="line" d="M1080,74 C1120,74 1125,285 1135,305"/>
+  <path class="line" d="M1090,158 C1110,158 1120,300 1135,320"/>
+  <path class="line" d="M1080,344 L1135,344"/>
+  <path class="line" d="M1080,474 C1110,474 1120,365 1135,355"/>
+  <path class="line" d="M1080,586 C1120,586 1125,380 1135,365"/>
+  <path class="line" d="M1125,270 C1150,270 1150,300 1135,300"/>
+
+  <!-- 通知 -->
+  <rect class="box" x="1190" y="95" width="220" height="70"/>
+  <text class="text" x="1300" y="120">指定時刻に通知</text>
+  <text class="text small" x="1300" y="145">スマートフォンへ通知</text>
+  <path class="line" d="M1070,215 C1110,175 1160,140 1190,130"/>
+  <text class="label" x="1125" y="175">はい</text>
+  <path class="line" d="M1125,270 C1150,270 1150,335 1135,345"/>
+  <text class="label" x="1140" y="292">いいえ</text>
+
+  <!-- 最終出力 -->
+  <rect class="box" x="1450" y="260" width="190" height="140"/>
+  <text class="text" x="1545" y="285">出力</text>
+  <text class="text small" x="1545" y="315">カレンダー・ToDo一覧</text>
+  <text class="text small" x="1545" y="338">完了履歴</text>
+  <text class="text small" x="1545" y="361">Wordbox・悩み広場</text>
+  <text class="text small" x="1545" y="384">プロフィール</text>
+  <path class="line" d="M1320,329 L1450,329"/>
+</svg>

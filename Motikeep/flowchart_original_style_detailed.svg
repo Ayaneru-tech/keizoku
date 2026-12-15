@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1350" height="600" viewBox="0 0 1350 600" role="img" aria-label="Motikeepの少し詳しいフローチャート">
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L8,4 L0,8 Z" fill="#555555"/>
+    </marker>
+    <style>
+      .box { fill: #ffffff; stroke: #d0d0d0; stroke-width: 1.5; }
+      .diamond { fill: #ffffff; stroke: #d0d0d0; stroke-width: 1.5; }
+      .line { fill: none; stroke: #555555; stroke-width: 1.5; marker-end: url(#arrow); }
+      .text { fill: #222222; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif; font-size: 16px; text-anchor: middle; dominant-baseline: middle; }
+      .small { font-size: 14px; }
+      .label { fill: #555555; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif; font-size: 14px; }
+    </style>
+  </defs>
+
+  <rect width="1350" height="600" fill="#ffffff"/>
+
+  <!-- 入力 -->
+  <rect class="box" x="20" y="190" width="185" height="170"/>
+  <text class="text" x="112" y="214" font-weight="700">入力</text>
+  <text class="text small" x="112" y="242">目標</text>
+  <text class="text small" x="112" y="266">ToDo・予定</text>
+  <text class="text small" x="112" y="290">メモ・言葉</text>
+  <text class="text small" x="112" y="314">悩み・返信</text>
+  <text class="text small" x="112" y="338">ユーザー情報</text>
+
+  <!-- 処理 -->
+  <rect class="box" x="245" y="160" width="260" height="230"/>
+  <text class="text" x="375" y="186" font-weight="700">処理</text>
+  <text class="text small" x="375" y="218">ログイン状態を確認</text>
+  <text class="text small" x="375" y="244">空欄・内容をチェック</text>
+  <text class="text small" x="375" y="270">カテゴリーを判定</text>
+  <text class="text small" x="375" y="296">完了状態を更新</text>
+  <text class="text small" x="375" y="322">通知日時を計算</text>
+  <text class="text small" x="375" y="348">保存先を振り分け</text>
+  <text class="text small" x="375" y="374">画面表示用に読み込み</text>
+
+  <!-- 保存先・判断 -->
+  <polygon class="diamond" points="550,275 625,200 700,275 625,350"/>
+  <text class="text small" x="625" y="266">保存先・</text>
+  <text class="text small" x="625" y="288">通知を判断</text>
+
+  <!-- 端末内 -->
+  <rect class="box" x="755" y="65" width="270" height="105"/>
+  <text class="text" x="890" y="90" font-weight="700">端末内データ</text>
+  <text class="text small" x="890" y="119">SwiftData：ToDo・予定・メモ</text>
+  <text class="text small" x="890" y="144">UserDefaults：目標・アイコン</text>
+
+  <!-- Firebase -->
+  <rect class="box" x="755" y="225" width="270" height="105"/>
+  <text class="text" x="890" y="250" font-weight="700">Firebase / Firestore</text>
+  <text class="text small" x="890" y="279">Auth：ログイン・新規登録</text>
+  <text class="text small" x="890" y="304">悩み・返信・プロフィール</text>
+
+  <!-- 出力 -->
+  <rect class="box" x="1080" y="185" width="245" height="170"/>
+  <text class="text" x="1202" y="210" font-weight="700">出力・表示</text>
+  <text class="text small" x="1202" y="240">カレンダー・ToDo一覧</text>
+  <text class="text small" x="1202" y="266">Wordbox・AR表示</text>
+  <text class="text small" x="1202" y="292">悩み広場・返信</text>
+  <text class="text small" x="1202" y="318">プロフィール・履歴</text>
+  <text class="text small" x="1202" y="344">画面に反映</text>
+
+  <!-- 通知分岐 -->
+  <polygon class="diamond" points="550,500 625,425 700,500 625,575"/>
+  <text class="text small" x="625" y="491">通知を設定</text>
+  <text class="text small" x="625" y="513">したか？</text>
+
+  <rect class="box" x="755" y="450" width="270" height="105"/>
+  <text class="text" x="890" y="475" font-weight="700">通知</text>
+  <text class="text small" x="890" y="504">指定時刻にスマホへ通知</text>
+  <text class="text small" x="890" y="530">返信通知は悩み広場へ移動</text>
+
+  <!-- 矢印：主経路 -->
+  <path class="line" d="M205,275 L245,275"/>
+  <path class="line" d="M505,275 L550,275"/>
+  <path class="line" d="M660,240 C700,190 715,118 755,118"/>
+  <path class="line" d="M700,275 L755,275"/>
+  <path class="line" d="M1025,118 C1060,118 1060,225 1080,225"/>
+  <path class="line" d="M1025,275 L1080,275"/>
+
+  <!-- 矢印：通知 -->
+  <path class="line" d="M625,350 L625,425"/>
+  <path class="line" d="M700,500 L755,500"/>
+  <path class="line" d="M550,500 C700,430 850,390 1080,330"/>
+  <text class="label" x="720" y="484">はい</text>
+  <text class="label" x="800" y="410">いいえ：表示のみ</text>
+</svg>
